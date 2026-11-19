@@ -131,7 +131,6 @@ def get_extension(name: str, source: str) -> Extension:
         define_macros=macros,
         extra_compile_args=c_opts,
         extra_link_args=l_opts,
-        language="c++",
     )
 
 
@@ -165,9 +164,6 @@ def get_extensions():
         ),
         get_extension(
             "nevu_ui.cython.logic.logic", "src/nevu_ui/cython/logic/logic.pyx"
-        ),
-        get_extension(
-            "nevu_ui.cython.raylib_shader.raylib_shader", "src/nevu_ui/cython/raylib_shader/raylib_shader.pyx"
         ),
         get_extension(
             "nevu_ui.cython.display.display", "src/nevu_ui/cython/display/display.pyx"
