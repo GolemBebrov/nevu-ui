@@ -1,53 +1,39 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from nevu_ui.cython.vector2 import Vector2
+    from nevu_ui.presentation.style import Style
+    from nevu_ui.components.nevuobject import NevuObject
 
 from nevu_ui.core.size import _SizeRule
-from nevu_ui.core.state import nevu_state
 
-VERSION = "0.9.2"
+VERSION = "0.10.0"
 
-class NevuNotInitializedError(RuntimeError): ...
+type AnyNumber = float | int
+type Vec2Like = tuple[AnyNumber, AnyNumber] | list[AnyNumber]
+type Vec2LikeEx = Vec2Like | Vector2
+type Vec2SizeRuleLike = tuple[_SizeRule, _SizeRule] | list[_SizeRule]
+type Vec2LikeFull = Vec2LikeEx | Vec2SizeRuleLike
+type RectLike = tuple[AnyNumber, AnyNumber, AnyNumber, AnyNumber] | list[AnyNumber]
+type DestLike = Vec2LikeEx | RectLike
+type NormalizedRadiusLike = tuple[AnyNumber, AnyNumber, AnyNumber, AnyNumber]
+type RadiusLike = NormalizedRadiusLike | float
 
-class Annotations:
-    # === size annotations ===
-    type any_number = float | int
-    type vec2_like = tuple[any_number, any_number] | list[any_number]
-    type vec2_like_v = vec2_like | Vector2
-    type vec2_like_srule = tuple[_SizeRule, _SizeRule] | list[_SizeRule]
-    type vec2_all = vec2_like_v | vec2_like_srule
-    type rect_like = tuple[any_number, any_number, any_number, any_number] | list[any_number]
+type RGB = tuple[int, int, int]
+type RGBA = tuple[int, int, int, int]
+type RGBLike = RGB | RGBA
+type HSL = tuple[float, float, float]
+type HSLA = tuple[float, float, float, float]
+type HSLLike = HSL | HSLA
+type AnyColor = RGBLike | HSLLike
 
-    # === destination annotations ===
-    type dest_like_v = vec2_like_v | rect_like
+type SizeItemLike = _SizeRule | float
+type SizeLike = tuple[SizeItemLike, SizeItemLike] | list[SizeItemLike] | Vec2LikeFull | None
+type StyleLike = Style | str | None
 
-    # === radius annotations ===
-    type normalized_radius = tuple[any_number, any_number, any_number, any_number]
-    type rad_like = normalized_radius | float
-
-    # === color annotations ===
-    type rgb_color = tuple[int, int, int]
-    type rgba_color = tuple[int, int, int, int]
-    type rgb_like_color = rgb_color | rgba_color
-    type hsl_color = tuple[float, float, float]
-    type hsla_color = tuple[float, float, float, float]
-    type hsl_like_color = hsl_color | hsla_color
-    #type hex_color = str
-    type any_color = rgb_like_color | hsl_like_color
-
-    # === NevuObject annotation ===
-    type size_item = _SizeRule | float
-    type nevuobj_size = tuple[size_item, size_item] | list[size_item] | Any | None
-    type nevuobj_style = Any | str | None
-
-    @staticmethod
-    def window_check():
-        if nevu_state.window is None:
-            raise NevuNotInitializedError(
-                "Nevu UI window isnt initialized.\nPlease create Nevu UI window first "
-            )
-
-__all__ = ["Annotations"]
+type GridContentLike = dict[tuple[AnyNumber, AnyNumber], NevuObject]
+type GridSingleContentLike = dict[AnyNumber, NevuObject]
+type ScrollContentLike = dict
+__all__ = []
