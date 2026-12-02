@@ -7,7 +7,7 @@ from basic import NevuTest
 
 import nevu_ui as ui
 from nevu_ui.core.size.units import *
-ui.window._I_AM_DEBUG = True
+#ui.window._I_AM_DEBUG = True
 pygame.init()
 curi = 0
 
@@ -34,7 +34,7 @@ class TestScrollable(NevuTest):
         self.scrollable = ui.VScroll(
             size = (100*fill, 100*fill),
             scroll_power = 1,
-            scrollbar_relative_size = ui.NvVector2(2,5),
+            scrollbar_relative_size = ui.Vector2(2,5),
             style = self.styles[-1](border_width = 1),
             z = -1,
             content = a,
@@ -54,7 +54,6 @@ class TestScrollable(NevuTest):
                 rl.draw_fps(0,0)
             else:
                 self.window.renderer.blit(self.font.render(f"FPS: {ui.time.fps!s}", True, (255, 255, 255)), (10,10))
-        self.window.draw_overlay()
 
 ts = TestScrollable()
 

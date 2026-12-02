@@ -19,7 +19,7 @@ size = (10, 10)
 backend = ui.Backend.RayLib
 
 layouts = [
-    (ui.LayoutType, size),
+    (ui.BaseLayout, size),
     (ui.Grid, size),
     (ui.Row, size),
     (ui.Column, size),
@@ -84,7 +84,7 @@ def main_layout(layout_type, size, custom_menu = None):
         layout = layout_type()
     else:
         layout = layout_type(size = size)
-    menu._parent_layout = layout
+    menu._parent = layout
 
     for _ in range(time):
         menu.update()
@@ -106,7 +106,7 @@ def main_widget(widget_type, args, custom_menu = None):
     layout = ui.StackColumn()
     widget = widget_type(*args)
     layout.add_item(widget)
-    menu._parent_layout = layout
+    menu._parent = layout
 
     for _ in range(time):
         menu.update()
@@ -130,7 +130,7 @@ if __name__ == "__main__":
     if not include_startup_time:
         t1 = perf_counter()
 
-    ui.nevu_object_globals.modify(size = size, single_instance=True)
+    ui.nevu_object_defaults.modify(size = size, single_instance=True)
     if cache:
         cached_menu = ui.Menu(window, size)
     else:

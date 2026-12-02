@@ -1,9 +1,9 @@
 import pyray as rl
 
 import nevu_ui as ui
-from nevu_ui.core.classes import TooltipType
+from nevu_ui.core.classes import FlexConfig
 from nevu_ui.core.size.units import *
-from nevu_ui.overlay.tooltip import Tooltip
+from nevu_ui.components.tooltip import Tooltip
 from nevu_ui.rendering.canvas import Canvas
 
 
@@ -25,7 +25,7 @@ def switch_test(switch, state):
         switch.style = ui.Style(colortheme=ui.ColorThemeLibrary.material3_dark, br=999, bw=2)
 
 def create_test_instances():
-    ui.apply_config("structure_test.yaml", ui.ConfigLoadType.Yaml)
+    #ui.apply_config("structure_test.yaml", ui.ConfigLoadType.Yaml)
     rl.set_trace_log_level(rl.TraceLogLevel.LOG_WARNING)
 
     #test_window = ui.ConfiguredWindow()
@@ -48,10 +48,9 @@ def create_test_instances():
     widget_style3 = widgets_style(
         gradient = ui.Gradient(
             [
-                (ui.Color.with_alpha(ui.Color.White, 240), 1.2),
-                (ui.Color.with_alpha(ui.Color.Teal, 150), 1)
+                (ui.color.set_alpha(ui.color.White, 240), 1.2),
+                (ui.color.set_alpha(ui.color.Teal, 150), 1)
             ],
-            ui.GradientType.Linear,
             ui.LinearSide.BottomLeft
         ),
         border_radius = 50)
@@ -64,32 +63,36 @@ def create_test_instances():
     checkbox_group = ui.CheckBoxGroup(single_selection=True)
     checkbox_group.on_single_toggled = checkboxgroup_wrapper
 
+    manager = ui.animations.AnimationManager()
+    anim = ui.animations.Vector2Animation(ui.Vector2(0, 0), ui.Vector2(50, 0), 0.15, ui.animations.ease_out_quad)
+    anim2 = ui.animations.Vector2Animation(ui.Vector2(50, 0), ui.Vector2(0, 0), 0.15, ui.animations.ease_in_quad)
+    manager.bind(ui.Bind.Hover, ui.AnimType.Position, anim)
+    manager.bind(ui.Bind.Unhover, ui.AnimType.Position, anim2)
+
     #widgets
     widget = ui.Button(
         lambda: None,
         "some button",
-        style = widget_style3(align_x = ui.Align.LEFT, align_y = ui.Align.TOP),
+        style = widget_style3(align_x = ui.Align.LEFT, align_y = ui.Align.TOP, font_role = ui.PairColorRole.Background),
         size = (50*ui.vw, 20*ui.vh),
-        font_role = ui.PairColorRole.BACKGROUND,
         single_instance = False,
         callbacks = {
-            ui.BindType.Click: [lambda *args: print("Click1!!", args), lambda *args: print("Click2!!", args)],
-            ui.BindType.Resize: lambda *args: print("Resized!!!", args)
+            ui.Bind.Click: [lambda *args: print("Click1!!", args), lambda *args: print("Click2!!", args)],
+            ui.Bind.Resize: lambda *args: print("Resized!!!", args)
         }
     )
-    widget.callbacks.bind(ui.BindType.Click, lambda *args: print("Click3!!", args), add_to_end = False, weak = False)
-    widget.subtheme_role = ui.SubThemeRole.ERROR
+    widget.callbacks.bind(ui.Bind.Click, lambda *args: print("Click3!!", args), add_to_end = False, weak = False)
 
-    switch = ui.Switch(True, on_switch_change = switch_test, size = (10*ui.vw, 35*ui.vh), style = widget_style3(border_radius = 250), font_role = ui.PairColorRole.BACKGROUND)
+    switch = ui.Switch(True, on_switch_change = switch_test, size = (10*ui.vw, 35*ui.vh), style = widget_style3(border_radius = 250, font_role = ui.PairColorRole.Background))
 
     canvas = (Canvas()
         .draw_line((0, 0), ui.fill_all, 10)
         .draw_line((100%ui.fill, 0), (0, 100%ui.fill), 10)
-        .draw_rect((0, 0), ui.fill_perc(50), style = ui.Style(gradient=ui.Gradient([(ui.Color.Red, 100), (ui.Color.White, 10), (ui.Color.Aqua, 1)]), colortheme=ui.ColorThemeLibrary.material3_green, border_radius=999))
+        .draw_rect((0, 0), ui.fill_perc(50), style = ui.Style(gradient=ui.Gradient([(ui.color.Red, 100), (ui.color.White, 10), (ui.color.Aqua, 1)]), colortheme=ui.ColorThemeLibrary.material3_green, border_radius=999))
     )
 
-    label = ui.Label("Frutiger Aero Label \n(not really)", size=widget_kwargs["size"], canvas = canvas, style=widget_style3(borderradius=250), font_role=ui.PairColorRole.BACKGROUND, clickable=True)
-    input_box = ui.Input(**widget_kwargs, placeholder = "Input!", multi_line=True, tooltip = Tooltip(TooltipType.BigCustom(ui.NvVector2(0.2, 0.4),"This is INPUT...", "it can: \n1. - store text! 3. - store text! \n2. - store text! 4. - store text!"), widgets_style(font_size=10, borderradius=(0,35,35,35))))
+    label = ui.Label("Frutiger Aero Label \n(not really)",         animation_manager=manager,size=widget_kwargs["size"], canvas = canvas, style=widget_style3(border_radius=250, font_role=ui.PairColorRole.Background), clickable=True, single_instance=True)
+    input_box = ui.Input(**widget_kwargs, placeholder = "Input!", multi_line=True, tooltip = Tooltip(ratio = ui.Vector2(0.2, 0.4), title = "This is INPUT...", content = "it can: \n1. - store text! 3. - store text! \n2. - store text! 4. - store text!", style = widgets_style(font_size=20, border_radius=(0,35,35,35))))
     print(input_box.style.border_radius)
     #Faputa Approved
     rect_checkbox_row = ui.Row(
@@ -104,19 +107,22 @@ def create_test_instances():
         bg_widget = ui.Widget(ui.fill_all, z = 1, draw_content = False)
     )
 
-    panel = ui.HScroll([label], (90*fill, 35*fill), bg_widget = ui.Widget((1, 1), bg_variant=True))
+    panel = ui.HScroll([label], (90*fill, 35*fill), bg_widget = ui.Widget((1, 1), style=ui.Style(bg_variant=True)), single_instance=True)
 
     btn_list = []
     for i in range(20):
-        btn = ui.Button(lambda: print(i), f"Button {i}", (120, 50), style = ui.Style(text_align_y =  ui.Align.BOTTOM))
+        btn = ui.Button(lambda: print(i), f"Button {i}", (120, 50),
+            style = ui.Style(text_align_y =  ui.Align.BOTTOM),
+            flex_config = FlexConfig(max_size=(200, 100), min_size=(30, 25), basis=100, grow=1))
         btn_list.append(btn)
-
     my_flex = ui.Flex(
         *btn_list,
-        direction=ui.FlexDirection.Column,
+        orientation=ui.Orientation.Horizontal,
         wrap=True,
         justify_content=ui.FlexJustify.SpaceEvenly,
-        gap=15,
+        align_items=ui.Align.TOP,
+        gap=20,
+
     )
 
     element_swither = ui.ElementSwitcher(
@@ -126,7 +132,7 @@ def create_test_instances():
             font_size=20%ui.fill,
             br=(0, 180, 180, 180),
             bw=10,
-            gradient=ui.Gradient([ui.Color.Red, (ui.Color.Blue, 1)], direction=ui.LinearSide.Top)
+            gradient=ui.Gradient([ui.color.Red, (ui.color.Blue, 1)], direction=ui.LinearSide.Top)
         ),
         clickable = True
     )
@@ -135,7 +141,7 @@ def create_test_instances():
         widgets_size,
         widget_style3(border_radius = widgets_style2.border_radius),
         current = 50,
-        role = ui.PairColorRole.SURFACE_VARIANT,
+        role = ui.PairColorRole.SurfaceVariant,
         clickable = True
     )
 
@@ -151,12 +157,12 @@ def create_test_instances():
         end_value = 100,
         step = 1,
         current_value = 50,
-        filled_rect_role = ui.PairColorRole.SURFACE_VARIANT,
-        tooltip = Tooltip(TooltipType.Small("Это страшная кнопка"*10), widgets_style2(font_size=10)),
+        filled_rect_role = ui.PairColorRole.SurfaceVariant,
+        #tooltip = Tooltip(TooltipType.Small("Это страшная кнопка"*10), widgets_style2(font_size=10)),
         single_instance=True
     )
 
-    showcase_widgets = [widget, switch, label, element_swither, panel, progress_bar, input_box, slider_bar, rect_checkbox_row, my_flex]
+    showcase_widgets = [widget, switch, element_swither, panel, progress_bar, input_box, slider_bar, rect_checkbox_row, my_flex]
     styles = [widgets_style, widgets_style2, widget_style3]
     return test_window, test_menu, showcase_widgets, styles#, showcase_layouts
 

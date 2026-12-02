@@ -7,7 +7,7 @@ rl.set_trace_log_level(rl.TraceLogLevel.LOG_ERROR)
 # Made partially with ai
 
 layouts = [
-    (ui.LayoutType, (1, 1)),
+    (ui.BaseLayout, (1, 1)),
     (ui.Grid, (1, 1)),
     (ui.VScroll, (1, 1)),
     (ui.HScroll, (1, 1)),
@@ -40,7 +40,7 @@ def main_layout(layout_type, size):
         layout = layout_type()
     else:
         layout = layout_type(size)
-    menu._parent_layout = layout
+    menu._parent = layout
 
     for _ in range(50):
         menu.update()
@@ -79,7 +79,7 @@ if __name__ == "__main__":
             main_layout(layout_type, args)
             print("OK")
 
-        ui.nevu_object_globals.modify(size=(1, 1), single_instance=True)
+        ui.nevu_object_defaults.modify(size=(1, 1), single_instance=True)
 
         for widget_type, args in widgets:
             if args is None:

@@ -1,3 +1,4 @@
+import pygame
 import pyray as rl
 
 import nevu_ui as ui
@@ -16,6 +17,6 @@ menu = ui.Menu(window, (300, 300),
 
 app = ui.Manager(
     window = window,
-    menu = [menu],
+    menus = [menu],
 )
 app.run()
