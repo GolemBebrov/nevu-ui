@@ -45,7 +45,39 @@ class ColorThemeLibrary(metaclass=TrackThemeNamesMeta):
         inverse_surface=ColorPair(color=(49, 48, 51), on_color=(244, 239, 244)),
         inverse_primary=(208, 188, 255),
     )
-
+    programmer_art_dark = ColorTheme(
+            name="Programmer Art Dark",
+            primary=ColorSubTheme(
+                color=(85, 136, 255),
+                on_color=(0, 0, 0),
+                container=(0, 0, 128),
+                on_container=(166, 202, 240),
+            ),
+            secondary=ColorSubTheme(
+                color=(0, 192, 192),
+                on_color=(0, 0, 0),
+                container=(0, 64, 64),
+                on_container=(184, 228, 228),
+            ),
+            tertiary=ColorSubTheme(
+                color=(204, 102, 204),
+                on_color=(0, 0, 0),
+                container=(64, 0, 64),
+                on_container=(248, 224, 248),
+            ),
+            error=ColorSubTheme(
+                color=(255, 85, 85),
+                on_color=(0, 0, 0),
+                container=(80, 0, 0),
+                on_container=(255, 204, 204),
+            ),
+            background=ColorPair(color=(16, 16, 16), on_color=(240, 240, 240)),
+            surface=ColorPair(color=(32, 32, 32), on_color=(240, 240, 240)),
+            surface_variant=ColorPair(color=(64, 64, 64), on_color=(240, 240, 240)),
+            outline=(128, 128, 128),
+            inverse_surface=ColorPair(color=(240, 240, 240), on_color=(0, 0, 0)),
+            inverse_primary=(0, 112, 232),
+        )
     material3_dark = ColorTheme(
         name="Material3 Dark",
         primary=ColorSubTheme(
@@ -78,6 +110,40 @@ class ColorThemeLibrary(metaclass=TrackThemeNamesMeta):
         outline=(147, 143, 153),
         inverse_surface=ColorPair(color=(230, 225, 229), on_color=(49, 48, 51)),
         inverse_primary=(103, 80, 164),
+    )
+
+    programmer_art = ColorTheme(
+        name="Programmer Art",
+        primary=ColorSubTheme(
+            color=(0, 0, 128),
+            on_color=(255, 255, 255),
+            container=(166, 202, 240),
+            on_container=(0, 0, 0),
+        ),
+        secondary=ColorSubTheme(
+            color=(0, 128, 128),
+            on_color=(255, 255, 255),
+            container=(184, 228, 228),
+            on_container=(0, 0, 0),
+        ),
+        tertiary=ColorSubTheme(
+            color=(128, 0, 128),
+            on_color=(255, 255, 255),
+            container=(232, 204, 232),
+            on_container=(0, 0, 0),
+        ),
+        error=ColorSubTheme(
+            color=(192, 0, 0),
+            on_color=(255, 255, 255),
+            container=(255, 204, 204),
+            on_container=(0, 0, 0),
+        ),
+        background=ColorPair(color=(240, 240, 240), on_color=(0, 0, 0)),
+        surface=ColorPair(color=(192, 192, 192), on_color=(0, 0, 0)),
+        surface_variant=ColorPair(color=(223, 223, 223), on_color=(0, 0, 0)),
+        outline=(102, 102, 102),
+        inverse_surface=ColorPair(color=(0, 0, 0), on_color=(255, 255, 255)),
+        inverse_primary=(166, 202, 240),
     )
 
     material3_blue = ColorTheme(
