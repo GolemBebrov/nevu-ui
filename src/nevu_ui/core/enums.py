@@ -33,7 +33,7 @@ class PressType(IntEnum):
     WheelStill = 5
 
 
-class BindType(StrEnum):
+class Bind(StrEnum):
     Click = "on_click"
     Hover = "on_hover"
     KeyUp = "on_keyup"
@@ -52,6 +52,26 @@ class BindType(StrEnum):
     BeforeStyleChange = "before_style_change"
     StyleChange = "on_style_change"
     Resize = "on_resize"
+
+    BeforeItemKill = "before_item_kill"
+    ItemKill = "on_item_kill"
+    ItemSizeChange = "on_item_size_change"
+
+    BeforeParentKill = "before_parent_kill"
+    ParentKill = "on_parent_kill"
+
+    BeforeKill = "before_kill"
+    Kill = "on_kill"
+
+    ParentRegen = "on_parent_regen"
+
+    BeforeItemAdd = "before_item_add"
+    ItemAdd = "on_item_add"
+
+    Connect = "on_connect"
+    Disconnect = "on_disconnect"
+
+    SelfAdded = "on_self_added"
 
 class Backend(StrEnum):
     Pygame = "pygame"
@@ -118,26 +138,29 @@ class ResizeType(Enum):
     ResizeFromOriginal = auto()
 
 
-class CacheType(Enum):
-    RelSize = auto()
+class CacheType(IntEnum):
+    CurrentSize = auto()
 
-    #Basic
     Surface = auto()
+
     Gradient = auto()
+    GradientSurface = auto()
+
     Image = auto()
+    ImageSurface = auto()
+
     Font = auto()
+    FontLoaded = auto()
 
     #Render layers
     Borders = auto()
     Background = auto()
     TextArgs = auto()
 
-    #Text specific
     TextSurface = auto()
     TextPos = auto()
 
     #Raylib specific
-    RlFont = auto()
     ClickTexture = auto()
 
 class AnimType(Enum):
