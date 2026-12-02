@@ -1,12 +1,19 @@
+from __future__ import annotations
 import copy
-from typing import Unpack
+from typing import Unpack, overload
 
-from nevu_ui.components._typehints import _FlexKwargs
 from nevu_ui.components.layouts.base import BaseLayout
+from nevu_ui.components._typehints import (
+    FlexKwargs,
+    FlexKwargsLong,
+    FlexKwargsShort,
+    _TypedFlex
+)
 from nevu_ui.components.nevuobject import NevuObject
 from nevu_ui.components.widgets import Widget
 from nevu_ui.core.enums import (
     Align,
+    Bind,
     CacheType,
     CustomFunctions,
     FlexJustify,
@@ -14,6 +21,12 @@ from nevu_ui.core.enums import (
 )
 from nevu_ui.core.size.rules import (
     Auto,
+    CFill,
+    CFillH,
+    CFillW,
+    Fill,
+    FillH,
+    FillW,
     Px,
     _all_fillx,
     _all_gcx,
@@ -44,26 +57,30 @@ MAX_SEC_STR = "max_sec"
 
 FLEX_EPS = 0.01
 
-class Flex(BaseLayout):
+class Flex(BaseLayout, _TypedFlex):
     _supports_global_size = False
     content_type = list[NevuObject]
-
-    # === Params ===
-    orientation: Orientation
-    wrap: bool
-    justify_content: FlexJustify
-    align_items: Align
-    gap: int | float | Vector2
-    max_wrap_size: int | float
-    # ==============
-
+    @overload
     def __init__(
         self,
         *content,
         style=None,
-        **params: Unpack[_FlexKwargs],
+        **params: Unpack[FlexKwargsLong],
+    ): ...
+    @overload
+    def __init__(
+        self,
+        *content,
+        style=None,
+        **params: Unpack[FlexKwargsShort],
+    ): ...
+    def __init__(
+        self,
+        *content,
+        style=None,
+        **params: Unpack[FlexKwargs],
     ):
-        super().__init__(content, size = Vector2(0, 0), style = style, **params)
+        super().__init__(content, size = Vector2(), style = style, **params)
 
     def _init_booleans(self):
         super()._init_booleans()
@@ -73,18 +90,32 @@ class Flex(BaseLayout):
             CustomFunctions.update_main
         )
 
+    def _init_lists(self):
+        super()._init_lists()
+        self._base_sizes: dict[NevuObject, Vector2] = {}
+        self._applied_sizes: dict[NevuObject, Vector2] = {}
+
+    def _init_objects(self):
+        super()._init_objects()
+        self._forced_size: Vector2 | None = None
+
     def _add_params(self):
         super()._add_params()
-        self._add_param("orientation", Orientation, Orientation.Row)
-        self._add_param("wrap", bool, True)
-        self._add_param("justify_content", FlexJustify, FlexJustify.Start)
-        self._add_param("align_items", Align, Align.CENTER)
-        self._add_param("gap", int | float | Vector2, 10)
-        self._add_param("max_wrap_size", int | float, 0)
+        self._param_meta_require(FlexJustify, Orientation, Align, Vector2)
+        self._add_param("orientation", Orientation, Orientation.Row, setter=self._dirty_setter)
+        self._add_param("wrap", bool, True, setter=self._dirty_setter)
+        self._add_param("justify_content", FlexJustify, FlexJustify.Start, setter=self._dirty_setter)
+        self._add_param("align_items", Align, Align.CENTER, setter=self._dirty_setter)
+        self._add_param("gap", int | float | Vector2, 10, setter=self._dirty_setter)
+        self._add_param("max_wrap_size", int | float, 0, setter=self._dirty_setter)
 
-    def _boot_up(self):
-        super()._boot_up()
-        self._sync_layout()
+    def _system_callback_binds(self):
+        super()._system_callback_binds()
+        self._system_callbacks.bind(Bind.ItemKill, _flex_on_item_kill)
+
+    def _dirty_setter(self, value):
+        self.mark_dirty()
+        return value
 
     def add_items(self, content):
         for item in content:
@@ -92,102 +123,59 @@ class Flex(BaseLayout):
                 raise TypeError(f"Flex content must be NevuObject, got {type(item)}")
             self.add_item(item)
 
-    def _coordinates_setter(self, coordinates: Vector2) -> bool:
-        if self.coordinates.x != coordinates.x or self.coordinates.y != coordinates.y:
-            delta = coordinates - self.coordinates
-            if self.cached_coordinates is not None:
-                for i, item in enumerate(self.items):
-                    if i < len(self.cached_coordinates):
-                        self.cached_coordinates[i] += delta
-                    if isinstance(item, BaseLayout):
-                        item.set_coordinates(item.coordinates + delta)
-                        item.absolute_coordinates += delta
-                    else:
-                        item.coordinates += delta
-                        item.absolute_coordinates += delta
-        return True
-
-    def _connect_to_layout(self, layout: BaseLayout):
-        super()._connect_to_layout(layout)
-        self._sync_layout()
-
-    def _connect_to_menu(self, menu):
-        super()._connect_to_menu(menu)
-        self._sync_layout()
-
     def _item_add(self, item: NevuObject):
         item = super()._item_add(item)
         if self.booted:
-            item._resize(Vector2.from_xy(1.0, 1.0))
+            item._resize(Vector2.from_xy(1, 1))
             if isinstance(item, BaseLayout):
                 item._regenerate_coordinates()
         return item
 
-    def _on_item_add(self, item: NevuObject):
-        self._sync_layout()
-        if isinstance(item, BaseLayout):
-            item._regenerate_coordinates()
-        if self._parent_layout:
-            self._parent_layout._on_item_add(item)
-
-    def add_item(self, item: NevuObject):
-        item = super().add_item(item)
-        self.cached_coordinates = None
-        self._sync_layout()
-        if isinstance(item, BaseLayout):
-            item._regenerate_coordinates()
-        return item
-
-    def _regenerate_coordinates(self):
-        super()._regenerate_coordinates()
-        self._sync_layout()
-
     def _resize_content(self, resize_ratio: Vector2):
-        self._resize_ratio = Vector2.from_xy(1.0, 1.0)
-        self.cached_coordinates = None
-        self._border_font_surface = None
-        self._need_update_overlay = True
+        super()._resize_content(Vector2.from_xy(1, 1))
+        self._regenerate_coordinates()
 
-        fixed_ratio = Vector2.from_xy(1.0, 1.0)
-        for item in self._all_items():
-            assert isinstance(item, (Widget, BaseLayout))
-            item._resize(fixed_ratio)
+    def _get_item_base_size(self, item: NevuObject) -> Vector2:
+        if getattr(item, "_auto_sized", False):
+            base = item.original_size.xy
+            self._base_sizes[item] = base.xy
+            return base
 
-        self._sync_layout()
+        last_applied = self._applied_sizes.get(item)
+        if last_applied is None or item.size != last_applied:
+            self._base_sizes[item] = item.size.xy
 
-    def _get_gap_vec(self) -> Vector2:
+        return self._base_sizes[item].xy
+
+    def _get_gap(self) -> Vector2:
         gap = self.gap
         if isinstance(gap, int | float):
             return Vector2.from_xy(gap, gap)
         return gap
 
-    def _get_available_space(self, is_row: bool) -> float:
-        max_wrap = self.max_wrap_size
-        if max_wrap > 0:
-            return float(max_wrap)
+    def _get_available_space(self, axis: int | None = None) -> float:
+        main_axis = axis if axis is not None else self.orientation.axis
+        if self._forced_size is not None and self._forced_size[main_axis] > 0:
+            return float(self._forced_size[main_axis])
+        if self.max_wrap_size > 0 and main_axis == self.orientation.axis:
+            return float(self.max_wrap_size)
 
-        if self._parent_layout is not None and hasattr(self._parent_layout, "current_size"):  # noqa: SIM102
-            if getattr(self._parent_layout, "_supports_global_size", True):
-                val = self._parent_layout.current_size.x if is_row else self._parent_layout.current_size.y
-                if val > 0:
-                    return val - 20.0
-
-        if self.first_parent_menu is not None:
-            val = self.first_parent_menu.current_size.x if is_row else self.first_parent_menu.current_size.y
-            if val > 0: return val
-
-        if self.first_parent_menu and self.first_parent_menu._window:
-            win_size = self.first_parent_menu._window.size
-            return float(win_size.x if is_row else win_size.y)
+        if self._parent is not None and getattr(self._parent, "_supports_global_size", True):
+            main_side_size = self._parent.current_size[main_axis]
+            if main_side_size > 0:
+                return float(main_side_size)
 
         return float("inf")
 
-    def _sync_layout(self):
-        if not self.booted or any(not x.booted for x in self.items):
-            return
-        self._recalculate_layout()
+    def _flex_parse_fillx(self, fill_type: type[_SizeRule], axis: int | None = None) -> float | None:
+        if fill_type is FillH or fill_type is CFillH:
+            return self._get_available_space(1)
+        if fill_type is FillW or fill_type is CFillW:
+            return self._get_available_space(0)
+        if fill_type == Fill or fill_type is CFill:
+            return self._get_available_space(axis)
 
-    def _resolve_flex_rule(self, rule, is_row_axis: bool) -> float | None:
+    def _resolve_flex_rule(self, rule, axis: int | None = None) -> float | None:
         if rule is None:
             return None
         if not isinstance(rule, _SizeRule):
@@ -198,51 +186,45 @@ class Flex(BaseLayout):
             return None
         rule_type = type(rule)
         if rule_type in _all_vx:
-            return self._parse_vx(rule, rule_type, 0)
+            return self._parse_vx(rule, rule_type, axis or 0)
         if rule_type in _all_fillx:
-            if rule_type.__name__.endswith("W"):
-                target_is_row = True
-            elif rule_type.__name__.endswith("H"):
-                target_is_row = False
-            else:
-                target_is_row = is_row_axis
-            space = self._get_available_space(target_is_row)
-            if space == float("inf"):
+            result = self._flex_parse_fillx(rule_type, axis)
+            if result is None or result == float("inf"):
                 return None
-            return self._percent_helper(space, rule.value)
+            return self._percent_helper(result, rule.value)
+
         if rule_type in _all_gcx:
             raise ValueError(
                 f"Handling for SizeRule '{rule_type.__name__}' is only Grid feature"
             )
         raise ValueError(f"Handling for SizeRule '{rule_type.__name__}' is not implemented")
 
-    def _resolve_config_size(self, size, is_row: bool) -> tuple[float | None, float | None]:
+    def _resolve_config_size(self, size, axis: int | None = None) -> tuple[float | None, float | None]:
         if size is None:
             return None, None
         if isinstance(size, int | float):
             return float(size), float(size)
-        try:
-            x, y = size[0], size[1]
-        except (TypeError, IndexError, KeyError):
-            raise ValueError(f"Invalid FlexConfig size: {size}") from None
-        main = self._resolve_flex_rule(x if is_row else y, is_row)
-        sec = self._resolve_flex_rule(y if is_row else x, not is_row)
+        main_axis = self.orientation.axis
+        axis = axis if axis is not None else main_axis
+        cross_axis = self.orientation.cross_axis
+        main = self._resolve_flex_rule(size[main_axis], axis)
+        sec = self._resolve_flex_rule(size[cross_axis], (axis + 1) % 2)
         return main, sec
 
-    def _collect_flex_data(self, is_row: bool) -> dict:
+    def _collect_flex_data(self, axis: int | None = None):
         flex_data = {}
-        main_pos = 0 if is_row else 1
-        sec_pos = 1 if is_row else 0
+        main_axis = axis if axis is not None else self.orientation.axis
+        sec_axis = (main_axis + 1) % 2
         for item in self.items:
             config = item.flex_config
             if config is None:
                 continue
-            grow = max(0.0, float(config.grow))
-            shrink = max(0.0, float(config.shrink))
+            grow = max(0, float(config.grow))
+            shrink = max(0, float(config.shrink))
             align_self = config.align_self
-            basis = self._resolve_flex_rule(config.basis, is_row) if config.basis is not None else None
-            min_main, min_sec = self._resolve_config_size(config.min_size, is_row)
-            max_main, max_sec = self._resolve_config_size(config.max_size, is_row)
+            basis = self._resolve_flex_rule(config.basis, main_axis) if config.basis is not None else None
+            min_main, min_sec = self._resolve_config_size(config.min_size, main_axis)
+            max_main, max_sec = self._resolve_config_size(config.max_size, main_axis)
             if (
                 not grow and not shrink
                 and align_self is None and basis is None
@@ -250,17 +232,17 @@ class Flex(BaseLayout):
                 and max_main is None and max_sec is None
             ):
                 continue
-            base = item.size.copy()
+            base = self._get_item_base_size(item)
             if basis is not None:
-                base[main_pos] = basis
-            if min_main is not None and base[main_pos] < min_main:
-                base[main_pos] = min_main
-            if max_main is not None and base[main_pos] > max_main:
-                base[main_pos] = max_main
-            if min_sec is not None and base[sec_pos] < min_sec:
-                base[sec_pos] = min_sec
-            if max_sec is not None and base[sec_pos] > max_sec:
-                base[sec_pos] = max_sec
+                base[main_axis] = basis
+            if min_main is not None and base[main_axis] < min_main:
+                base[main_axis] = min_main
+            if max_main is not None and base[main_axis] > max_main:
+                base[main_axis] = max_main
+            if min_sec is not None and base[sec_axis] < min_sec:
+                base[sec_axis] = min_sec
+            if max_sec is not None and base[sec_axis] > max_sec:
+                base[sec_axis] = max_sec
             flex_data[item] = {
                 BASE_STR: base,
                 GROW_STR: grow,
@@ -273,106 +255,138 @@ class Flex(BaseLayout):
             }
         return flex_data
 
-    def _create_line_dicts(self, is_row: bool, gap_size: Vector2, flex_data: dict, available_space: float):
+    def _create_line_dicts(self, axis: int, main_gap: float, flex_data: dict, available_space: float):
         wrap = self.wrap
+
+        main_axis = self.orientation.axis
+        cross_axis = self.orientation.cross_axis
 
         lines = []
         curr_line = []
         curr_bases = []
-        curr_main_size = 0
-        curr_sec_max = 0
+        curr_size = Vector2()
 
         def next_line():
-            nonlocal curr_line, curr_bases, curr_main_size, curr_sec_max
+            nonlocal curr_line, curr_bases
             if not curr_line: return
             lines.append({
                 ITEMS_STR: curr_line,
                 BASES_STR: curr_bases,
-                MAIN_LEN_STR: curr_main_size - gap_size.x,
-                SEC_LEN_STR: curr_sec_max,
+                MAIN_LEN_STR: curr_size[main_axis] - main_gap,
+                SEC_LEN_STR: curr_size[cross_axis],
             })
             curr_line = []
             curr_bases = []
-            curr_main_size = 0
-            curr_sec_max = 0
+            curr_size.x = 0
+            curr_size.y = 0
 
         items = self.items
         for item in items:
             data = flex_data.get(item)
-            item_size = data[BASE_STR] if data is not None else item.size
-            if is_row:
-                main_width = item_size.x
-                sec_width = item_size.y
+            item_size = data[BASE_STR] if data is not None else self._get_item_base_size(item)
+            if axis == 0:
+                main_len = item_size.x
+                cross_len = item_size.y
             else:
-                main_width = item_size.y
-                sec_width = item_size.x
+                main_len = item_size.y
+                cross_len = item_size.x
 
-            if wrap and curr_line and curr_main_size + main_width > available_space:
+            if wrap and curr_line and curr_size[main_axis] + main_len > available_space:
                 next_line()
 
             curr_line.append(item)
-            curr_bases.append(data[BASE_STR] if data is not None else item.size.copy())
-            curr_main_size += main_width + gap_size.x
-            curr_sec_max = max(sec_width, curr_sec_max)
+            curr_bases.append(item_size)
+            curr_size[main_axis] += main_len + main_gap
+            curr_size[cross_axis] = max(cross_len, curr_size[cross_axis])
 
         next_line()
         return lines
 
-    def _distribute_grow(self, bases, datas, free_space: float, is_row: bool):
-        main_pos = 0 if is_row else 1
-        active = [i for i, data in enumerate(datas) if data is not None and data[GROW_STR] > 0.0]
+    def _distribute_grow(self, bases, datas, free_space: float, axis: int | None = None):
+        if free_space <= FLEX_EPS: return
+        main_axis = axis if axis is not None else self.orientation.axis
+
+        active = []
+        total_grow = 0
+        for i, data in enumerate(datas):
+            if data is None: continue
+            grow = data[GROW_STR]
+            if grow <= 0: continue
+            base_vec = bases[i]
+            base_val = base_vec[main_axis]
+            total_grow += grow
+            active.append((base_vec, base_val, grow, data[MAX_MAIN_STR]))
+
         while active and free_space > FLEX_EPS:
-            total_grow = 0.0
-            for i in active:
-                total_grow += datas[i][GROW_STR]
-            if total_grow <= 0.0:
-                return
+            if total_grow <= 0: return
             unit = free_space / total_grow
-            clamped = []
-            for i in active:
-                max_main = datas[i][MAX_MAIN_STR]
-                if max_main is None:
-                    continue
-                if bases[i][main_pos] + unit * datas[i][GROW_STR] > max_main + FLEX_EPS:
-                    clamped.append((i, max_main))
-            if not clamped:
-                for i in active:
-                    bases[i][main_pos] += unit * datas[i][GROW_STR]
-                return
-            for i, limit in clamped:
-                free_space -= limit - bases[i][main_pos]
-                bases[i][main_pos] = limit
-                active.remove(i)
+            next_active = []
+            next_total_grow = 0
+            for item in active:
+                base_vec, base_val, grow, limit = item
+                if limit is not None and base_val + unit * grow > limit + FLEX_EPS:
+                    free_space -= limit - base_val
+                    base_vec[main_axis] = limit
+                else:
+                    next_active.append(item)
+                    next_total_grow += grow
 
-    def _distribute_shrink(self, bases, datas, overflow: float, is_row: bool):
-        main_pos = 0 if is_row else 1
-        active = [i for i, data in enumerate(datas) if data is not None and data[SHRINK_STR] > 0.0]
+            if len(next_active) == len(active):
+                for base_vec, base_val, grow, _ in active:
+                    base_vec[main_axis] = base_val + unit * grow
+                return
+
+            active = next_active
+            total_grow = next_total_grow
+
+    def _distribute_shrink(self, bases, datas, overflow: float, axis: int | None = None):
+        if overflow <= FLEX_EPS: return
+        main_axis = axis if axis is not None else self.orientation.axis
+
+        active = []
+        weighted = 0
+        for i, data in enumerate(datas):
+            if data is None: continue
+            shrink = data[SHRINK_STR]
+            if shrink <= 0: continue
+            base_vec = bases[i]
+            base_val = base_vec[main_axis]
+            min_main = data[MIN_MAIN_STR]
+            floor = min_main if min_main is not None else 0
+            weight = shrink * base_val
+            weighted += weight
+            active.append((base_vec, base_val, shrink, weight, floor))
+
         while active and overflow > FLEX_EPS:
-            weighted = 0.0
-            for i in active:
-                weighted += datas[i][SHRINK_STR] * bases[i][main_pos]
-            if weighted <= 0.0:
-                return
+            if weighted <= 0: return
             unit = overflow / weighted
-            clamped = []
-            for i in active:
-                min_main = datas[i][MIN_MAIN_STR]
-                floor = min_main if min_main is not None else 0.0
-                if bases[i][main_pos] * (1.0 - unit * datas[i][SHRINK_STR]) < floor - FLEX_EPS:
-                    clamped.append((i, floor))
-            if not clamped:
-                for i in active:
-                    bases[i][main_pos] *= 1.0 - unit * datas[i][SHRINK_STR]
-                return
-            for i, floor in clamped:
-                overflow -= bases[i][main_pos] - floor
-                bases[i][main_pos] = floor
-                active.remove(i)
+            next_active = []
+            next_weighted = 0
+            for item in active:
+                base_vec, base_val, shrink, weight, floor = item
+                if base_val * (1 - unit * shrink) < floor - FLEX_EPS:
+                    overflow -= base_val - floor
+                    base_vec[main_axis] = floor
+                else:
+                    next_active.append(item)
+                    next_weighted += weight
 
-    def _resolve_flex_sizes(self, lines, flex_data: dict, available_space: float, gap_size: Vector2, is_row: bool):
-        main_pos = 0 if is_row else 1
-        sec_pos = 1 if is_row else 0
+            if len(next_active) == len(active):
+                for base_vec, base_val, shrink, _, _ in active:
+                    base_vec[main_axis] = base_val * (1 - unit * shrink)
+                return
+
+            active = next_active
+            weighted = next_weighted
+
+    def _resolve_flex_sizes(self, lines, flex_data: dict, available_space: float, main_gap: float, axis: int | None = None):
+        main_axis = axis if axis is not None else self.orientation.axis
+        sec_axis = (main_axis + 1) % 2
         align = self.align_items
+
+        if self._forced_size is not None and len(lines) == 1:
+            lines[0][SEC_LEN_STR] = max(lines[0][SEC_LEN_STR], self._forced_size[sec_axis])
+
         for line in lines:
             items = line[ITEMS_STR]
             bases = line[BASES_STR]
@@ -380,188 +394,195 @@ class Flex(BaseLayout):
 
             if available_space != float("inf"):
                 free_space = available_space - line[MAIN_LEN_STR]
-                if free_space > FLEX_EPS and any(data is not None and data[GROW_STR] > 0.0 for data in datas):
-                    self._distribute_grow(bases, datas, free_space, is_row)
-                elif free_space < -FLEX_EPS and any(data is not None and data[SHRINK_STR] > 0.0 for data in datas):
-                    self._distribute_shrink(bases, datas, -free_space, is_row)
+                if free_space > FLEX_EPS and any(data is not None and data[GROW_STR] > 0 for data in datas):
+                    self._distribute_grow(bases, datas, free_space, axis)
+                elif free_space < -FLEX_EPS and any(data is not None and data[SHRINK_STR] > 0 for data in datas):
+                    self._distribute_shrink(bases, datas, -free_space, axis)
 
             sec_len = line[SEC_LEN_STR]
             for base, data in zip(bases, datas):
-                item_align = data[ALIGN_STR] if data is not None and data[ALIGN_STR] is not None else align
+                data_available = data is not None
+                item_align = data[ALIGN_STR] if data_available and data[ALIGN_STR] is not None else align
                 if item_align != Align.STRETCH:
                     continue
                 target = sec_len
-                if data is not None:
+                if data_available:
                     if data[MIN_SEC_STR] is not None and target < data[MIN_SEC_STR]:
                         target = data[MIN_SEC_STR]
                     if data[MAX_SEC_STR] is not None and target > data[MAX_SEC_STR]:
                         target = data[MAX_SEC_STR]
-                base[sec_pos] = target
+                base[sec_axis] = target
 
-            line[MAIN_LEN_STR] = sum(base[main_pos] for base in bases) + (len(items) - 1) * gap_size.x
+            line[MAIN_LEN_STR] = sum(base[main_axis] for base in bases) + (len(items) - 1) * main_gap
 
     def _apply_flex_sizes(self, lines):
+        any_changed = False
         for line in lines:
             for item, base in zip(line[ITEMS_STR], line[BASES_STR]):
-                if item.size != base:
-                    item.size = base.copy()
-                    item.cache.clear_selected(whitelist=[CacheType.RelSize])
-                    if isinstance(item, Widget):
-                        item.clear_surfaces()
-                        item._regen_surface()
-                        item._changed = True
+                self._applied_sizes[item] = base.xy
+                if item.size == base: continue
+                any_changed = True
+                item.size = base.xy
+                item.cache.clear_single(CacheType.CurrentSize)
+                if not isinstance(item, Widget): continue
+                item._normalize_borderradius()
+                item.clear_surfaces()
+                item._regen_surface()
+                item._changed = True
+        if any_changed and self._context is not None and self._context.window is not None:
+            self._context.window.z_system.mark_dirty()
 
-    def _recalculate_layout(self):
+    def _get_justify_main_pos(
+        self,
+        justify: FlexJustify,
+        total_main_len: float,
+        main_len: float,
+        main_gap: float,
+        n_items: int,
+        bases: list[Vector2],
+    ):
+        spacing = main_gap
+        axis = self.orientation.axis
+
+        match justify:
+            case FlexJustify.Start: start_main_pos = 0
+            case FlexJustify.Center:
+                start_main_pos = (total_main_len - main_len) / 2
+            case FlexJustify.End:
+                start_main_pos = total_main_len - main_len
+            case FlexJustify.SpaceBetween:
+                items_sum = sum(b[axis] for b in bases)
+                if n_items > 1:
+                    spacing = (total_main_len - items_sum) / (n_items - 1)
+                start_main_pos = 0
+            case FlexJustify.SpaceAround:
+                if not n_items: return 0, spacing
+                items_sum = sum(b[axis] for b in bases)
+                free_space = total_main_len - items_sum
+                unit = free_space / n_items
+                spacing = unit
+                start_main_pos = unit / 2
+            case FlexJustify.SpaceEvenly:
+                if not n_items: return 0, spacing
+                items_sum = sum(b[axis] for b in bases)
+                free_space = total_main_len - items_sum
+                unit = free_space / (n_items + 1)
+                spacing = unit
+                start_main_pos = unit
+            case _:
+                raise ValueError("Unknown flex justify content")
+
+        return start_main_pos, spacing
+
+    def _regenerate_coordinates(self):
         if self._is_recalculating: return
+        super()._regenerate_coordinates()
         self._is_recalculating = True
         for item in self.items:
-            if isinstance(item, BaseLayout) and hasattr(item, "_recalculate_size"):
-                item._recalculate_size()
+            item._notify(Bind.ParentRegen)
+            if isinstance(item, BaseLayout) and not item._supports_global_size:
+                if isinstance(item, Flex):
+                    item._forced_size = None
+                item._regenerate_coordinates()
+                self._base_sizes[item] = item.size.xy
+                self._applied_sizes.pop(item, None)
 
-        direction = self.orientation
-        justify = self.justify_content
-        align = self.align_items
+        axis = self.orientation.axis
+        cross_axis = self.orientation.cross_axis
 
-        is_row = (direction == Orientation.Row)
-        gap_size = self._get_gap_vec()
-        if not is_row:
-            gap_size = gap_size.yx
+        gap_size = self._get_gap()
+        main_gap = gap_size[axis]
+        cross_gap = gap_size[cross_axis]
 
-        available_space = self._get_available_space(is_row)
-        flex_data = self._collect_flex_data(is_row)
+        available_space = self._get_available_space(axis)
+        flex_data = self._collect_flex_data(axis)
 
-        lines = self._create_line_dicts(is_row, gap_size, flex_data, available_space)
-        self._resolve_flex_sizes(lines, flex_data, available_space, gap_size, is_row)
+        lines = self._create_line_dicts(axis, main_gap, flex_data, available_space)
+        self._resolve_flex_sizes(lines, flex_data, available_space, main_gap, axis)
 
-        if is_row:
-            total_size_vec = Vector2.from_xy(
-                max((line[MAIN_LEN_STR] for line in lines), default=0.0),
-                sum(line[SEC_LEN_STR] for line in lines) + (len(lines) - 1) * gap_size.y if lines else 0.0
-            )
-        else:
-            total_size_vec = Vector2.from_xy(
-                sum(line[SEC_LEN_STR] for line in lines) + (len(lines) - 1) * gap_size.y if lines else 0.0,
-                max((line[MAIN_LEN_STR] for line in lines), default=0.0)
-            )
+        total_size = Vector2()
+        total_size[axis] = max((line[MAIN_LEN_STR] for line in lines), default=0)
+        total_size[cross_axis] = sum(line[SEC_LEN_STR] for line in lines) + (len(lines) - 1) * cross_gap if lines else 0
 
         old_size = self.size.xy
-        self.size = total_size_vec.copy()
+        self.size = self._forced_size.xy if self._forced_size is not None else total_size.xy
 
-        self.cache.clear_selected(whitelist=[CacheType.RelSize])
+        self.cache.clear_single(CacheType.CurrentSize)
 
         self._apply_flex_sizes(lines)
 
         cached_coordinates = []
-        current_sec_pos = 0.0
-
+        current_sec_pos = 0
         self_coordinates = self.coordinates
-
-        total_main_len = total_size_vec.x if is_row else total_size_vec.y
+        total_main_len = self.size[axis]
+        justify = self.justify_content
+        align = self.align_items
 
         for line in lines:
-            spacing = gap_size.x
-            main_len = line[MAIN_LEN_STR]
-            items = line[ITEMS_STR]
-            bases = line[BASES_STR]
             sec_len = line[SEC_LEN_STR]
-            n_items = len(items)
+            items: list[NevuObject] = line[ITEMS_STR]
+            bases = line[BASES_STR]
 
-            match justify:
-                case FlexJustify.Start: start_main_pos = 0.0
-                case FlexJustify.Center:
-                    start_main_pos = (total_main_len - main_len) / 2.0
-                case FlexJustify.End:
-                    start_main_pos = total_main_len - main_len
-                case FlexJustify.SpaceBetween:
-                    items_sum = sum((it.size.x if is_row else it.size.y) for it in items)
-                    if n_items > 1:
-                        spacing = (total_main_len - items_sum) / (n_items - 1)
-                    start_main_pos = 0.0
-                case FlexJustify.SpaceAround:
-                    if not n_items: ...
-                    items_sum = sum((it.size.x if is_row else it.size.y) for it in items)
-                    free_space = total_main_len - items_sum
-                    unit = free_space / n_items
-                    spacing = unit
-                    start_main_pos = unit / 2.0
-                case FlexJustify.SpaceEvenly:
-                    if not n_items: ...
-                    items_sum = sum((it.size.x if is_row else it.size.y) for it in items)
-                    free_space = total_main_len - items_sum
-                    unit = free_space / (n_items + 1)
-                    spacing = unit
-                    start_main_pos = unit
-                case _:
-                    raise ValueError("Unknown flex justify content")
-
-            current_main_pos = start_main_pos
+            current_main_pos, spacing = self._get_justify_main_pos(justify, total_main_len, line[MAIN_LEN_STR], main_gap, len(items), bases)
 
             for item, base in zip(items, bases):
                 data = flex_data.get(item)
                 item_align = data[ALIGN_STR] if data is not None and data[ALIGN_STR] is not None else align
-                item_sec = item.size.y if is_row else item.size.x
-                sec_offset = 0.0
+                item_sec = base[cross_axis]
+                sec_offset = 0
 
                 if item_align == Align.CENTER:
-                    sec_offset = (sec_len - item_sec) / 2.0
+                    sec_offset = (sec_len - item_sec) / 2
                 elif item_align in (Align.BOTTOM, Align.RIGHT):
                     sec_offset = sec_len - item_sec
 
-                if is_row:
-                    target_x = self_coordinates.x + current_main_pos
-                    target_y = self_coordinates.y + current_sec_pos + sec_offset
-                else:
-                    target_x = self_coordinates.x + current_sec_pos + sec_offset
-                    target_y = self_coordinates.y + current_main_pos
-
-                new_coords = Vector2.from_xy(target_x, target_y)
-
-                item.coordinates = new_coords
+                new_coords = self_coordinates.xy
+                new_coords[axis] += current_main_pos
+                new_coords[cross_axis] += current_sec_pos + sec_offset
                 item.set_coordinates(new_coords)
                 if isinstance(item, BaseLayout):
-                    item._regenerate_coordinates()
-                    if not item._supports_global_size and item.size != base:
-                        item.size = base.copy()
-                        item.cache.clear_selected(whitelist=[CacheType.RelSize])
+                    if isinstance(item, Flex):
+                        natural = self._base_sizes.get(item)
+                        if natural is not None and base != natural:
+                            item._forced_size = base.xy
+                            item._regenerate_coordinates()
+                    elif item._supports_global_size:
+                        item._regenerate_coordinates()
 
                 item.absolute_coordinates = get_absolute_coordinates(self, item)
-                cached_coordinates.append(item.coordinates.copy())
+                cached_coordinates.append(item.coordinates.xy)
 
-                current_main_pos += (item.size.x if is_row else item.size.y) + spacing
+                current_main_pos += base[axis] + spacing
 
-            current_sec_pos += sec_len + gap_size.y
+            current_sec_pos += sec_len + cross_gap
 
         self.cached_coordinates = cached_coordinates
 
-        parent = self._parent_layout
-
         size_changed = (abs(old_size.x - self.size.x) > 0.5 or abs(old_size.y - self.size.y) > 0.5)
 
-        if size_changed:
-            if self.bg_widget:
-                self.bg_widget.size = self.size.xy
-                self.bg_widget._regen_surface()
-                self.bg_widget._changed = True
-                self.bg_widget.clear_all()
+        if self.bg_widget and (
+            size_changed
+            or abs(self.bg_widget.size.x - self.size.x) > 0.5
+            or abs(self.bg_widget.size.y - self.size.y) > 0.5
+        ):
+            self.bg_widget.size = self.size.xy
+            self.bg_widget._regen_surface()
+            self.bg_widget._changed = True
+            self.bg_widget.clear_all()
 
-            if parent:
-                if hasattr(parent, "_recalculate_size"):
-                    parent._recalculate_size()
-                if hasattr(parent, "_regenerate_coordinates") and parent.booted:
-                    parent.cached_coordinates = None
-                    parent._regenerate_coordinates()
-                else:
-                    parent.cached_coordinates = None
+        parent = self._parent
+        if size_changed and parent:
+            parent._notify(Bind.ItemSizeChange, self)
 
         self._is_recalculating = False
 
     def _update_main(self):
-            if not self.items or not self.cached_coordinates or not self.first_parent_menu:
+            if not self.items or not self.cached_coordinates or not self._context.menu:
                 return
             update_items(
                 self.items,
                 self.cached_coordinates,
-                self.first_parent_menu.absolute_coordinates,
+                self._context.menu.absolute_coordinates,
                 _still_offset,
                 self,
                 False,
@@ -590,3 +611,8 @@ class HFlex(Flex):
         self._block_param("orientation")
 
 __all__ = ["Flex", "VFlex", "HFlex"]
+
+# NOT CLASS FUNCTIONS
+def _flex_on_item_kill(self: Flex, item):
+    self._base_sizes.pop(item, None)
+    self._applied_sizes.pop(item, None)
