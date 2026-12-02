@@ -1,24 +1,32 @@
 from __future__ import annotations
-
 import copy
 import pathlib as pl
 import weakref
-from collections.abc import Callable
 from dataclasses import dataclass
+from nevu_ui.assets.font import FontLibrary
+from nevu_ui.core.size import _SizeRule
+from nevu_ui.presentation import color
+from nevu_ui.presentation.animations.presets import smootherstep
+from ._style_typed import _TypedStyle, _StyleParams
+
+#TypedGen: START
+
+#IMPORTS
+from collections.abc import Callable
+
 from typing import (
     TYPE_CHECKING,
     Any,
     Iterator,
-    TypedDict,
     TypeVar,
     Unpack,
     final,
 )
 
-from nevu_ui.assets.font import FontLibrary
-from nevu_ui.core.annotations import Annotations
+from nevu_ui.core.annotations import RGBLike, RGBA
 from nevu_ui.core.enums import Align, HoverState, Malign
-from nevu_ui.core.size import _SizeRule
+from nevu_ui.core.classes import StateVariable
+
 from nevu_ui.presentation.theme import (
     ColorSubTheme,
     ColorTheme,
@@ -26,97 +34,64 @@ from nevu_ui.presentation.theme import (
     PairColorRole,
     SubThemeRole,
 )
-from nevu_ui.presentation import color
 
 if TYPE_CHECKING:
     from nevu_ui.rendering.gradient import Gradient
     from nevu_ui.rendering.pygame.gradient import GradientPygame
     from nevu_ui.rendering.raylib.gradient import GradientRaylib
 
-StateType = TypeVar("StateType")
-
-
-class StateVariable[StateType]:
-    def __init__(self, static: StateType, hover: StateType, active: StateType):
-        self.static: StateType = static
-        self.hover: StateType = hover
-        self.active: StateType = active
-
-    def __getitem__(self, name: str | int) -> StateType:
-        if name in [0, "static"]:
-            return self.static
-        elif name in [1, "hover"]:
-            return self.hover
-        elif name in [2, "active"]:
-            return self.active
-        raise KeyError
-
-    def __setitem__(self, name: int | str, value: StateType):
-        if name == 0:
-            self.static = value
-        elif name == 1:
-            self.hover = value
-        elif name == 2:
-            self.active = value
-        elif name in {"static", "hover", "active"}:
-            setattr(self, name, value)
-        else:
-            raise KeyError
-
-    def __iter__(self) -> Iterator[StateType]:
-        yield self.static
-        yield self.hover
-        yield self.active
-
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, StateVariable):
-            return False
-        return (self.static, self.hover, self.active) == (
-            other.static,
-            other.hover,
-            other.active,
-        )
-
-    def __hash__(self) -> int:
-        return hash((self.static, self.hover, self.active))
-
-
+#BEFORE
 T = TypeVar("T")
 type SVar[T] = T | StateVariable[T]
 
+#HINTFLAGS
+"WDO SVar"
 
-class _StyleKwargs(TypedDict, total=False):
-    border_radius: SVar[float | tuple[float, float, float, float]]
-    br: SVar[float | tuple[float, float, float, float]]
-    border_width: SVar[float]
-    bw: SVar[float]
-    font_size: SVar[float]
-    fs: SVar[float]
-    font_name: SVar[str]
-    font_path: SVar[str]
-    fn: SVar[str]
-    align_x: SVar[Align | Malign]
-    align_y: SVar[Align | Malign]
-    text_align_x: SVar[Align | Malign]
-    text_align_y: SVar[Align | Malign]
-    bg_image: SVar[str]
-    background_image: SVar[str]
-    colortheme: SVar[ColorTheme]
-    gradient: SVar[GradientPygame | GradientRaylib | Gradient]
-    font_role: SVar[PairColorRole]
-    color_role: SVar[SubThemeRole]
-    subtheme_role: SVar[SubThemeRole]
-    background_color: SVar[Annotations.rgb_like_color]
-    bg_color: SVar[Annotations.rgb_like_color]
-    border_color: SVar[Annotations.rgb_like_color]
-    bd_color: SVar[Annotations.rgb_like_color]
-    font_color: SVar[Annotations.rgb_like_color]
-    fn_color: SVar[Annotations.rgb_like_color]
-    transition_time: SVar[float | None]
-    tt: SVar[float | None]
-    transition_easing: SVar[Callable | None]
-    te: SVar[Callable | None]
+#HINTS
+border_radius: float | tuple[float, float, float, float]
+br: float | tuple[float, float, float, float]
+border_width: float
+bw: float
+font_size: float
+fs: float
+font_name: str
+font_path: str
+fn: str
+align_x: Align | Malign
+align_y: Align | Malign
+text_align_x: Align | Malign
+text_align_y: Align | Malign
+bg_image: str
+background_image: str
+colortheme: ColorTheme
+gradient: GradientPygame | GradientRaylib | Gradient
+font_role: PairColorRole
+color_role: SubThemeRole
+subtheme_role: SubThemeRole
+background_color: RGBLike
+bg_color: RGBLike
+border_color: RGBLike
+bd_color: RGBLike
+font_color: RGBLike
+fn_color: RGBLike
+transition_time: float
+tt: float
+t_time: float
+transition_easing: Callable
+te: Callable
+t_easing: Callable
+alt: bool
+inverted: bool
+glass_like: bool
+glassy: bool
+ripple: bool
+ripple_effect: bool
+bg_variant: bool
 
+#NAME
+"Style"
+
+#TypedGen: END
 
 @dataclass(slots=True)
 class _StyleParam:
@@ -173,9 +148,7 @@ def _validate_bw(value: float):
     return value >= 0, "Value is lesser than 0."
 
 
-def _validate_tt(value: float | None):
-    if value is None:
-        return True, ""
+def _validate_tt(value: float):
     return value >= 0, "Value is lesser than 0."
 
 
@@ -209,28 +182,8 @@ def _convert_color(value: tuple):
 
 
 @final
-class Style:
-    border_radius: tuple[float, float, float, float]
-    border_width: float
-    font_size: float
-    font_name: str
-    align_x: Align
-    align_y: Align
-    text_align_x: Align
-    text_align_y: Align
-    background_image: str
-    colortheme: ColorTheme
-    gradient: GradientPygame | GradientRaylib | Gradient
-    font_role: PairColorRole
-    color_role: SubThemeRole
-    subtheme_role: SubThemeRole
-    background_color: Annotations.rgba_color
-    border_color: Annotations.rgba_color
-    font_color: Annotations.rgba_color
-    transition_time: float | None
-    transition_easing: Callable | None
-
-    def __init__(self, **kwargs: Unpack[_StyleKwargs]):
+class Style(_TypedStyle):
+    def __init__(self, **kwargs: Unpack[_StyleParams]):
         self._params = {}
         self._on_change = None
         self._add_params()
@@ -244,15 +197,13 @@ class Style:
 
         Param = _StyleParam
         NoneType = type(None)
+        Number = int | float
+
         add_param = self._add_param
 
-        add_param(
-            "br",
-            "border_radius",
-            param=Param((0, 0, 0, 0), int | float | tuple, _validate_br, convertor=_convert_br),
-        )
-        add_param("bw", "border_width", param=Param(1, int | float, _validate_bw))
-        add_param("fs", "font_size", param=Param(20, int | float | _SizeRule, _validate_fs))
+        add_param("br", "border_radius", param=Param((0, 0, 0, 0), Number | tuple, _validate_br, convertor=_convert_br))
+        add_param("bw", "border_width", param=Param(1, Number, _validate_bw))
+        add_param("fs", "font_size", param=Param(20, Number | _SizeRule, _validate_fs))
         add_param("fn", "font_path", "font_name", param=Param(FontLibrary.InterRegular, str, _validate_path))
         add_param("align_x", param=Param(Align.CENTER, Align))
         add_param("align_y", param=Param(Align.CENTER, Align))
@@ -261,14 +212,18 @@ class Style:
         add_param("bg_image", "background_image", param=Param(None, str | NoneType, _validate_path))
         add_param("colortheme", param=Param(copy.copy(ColorThemeLibrary.material3_dark), ColorTheme))
         add_param("gradient", param=Param(None, GradientPygame | GradientRaylib | NoneType))
-        add_param("color_role", param=Param(None, PairColorRole | NoneType))
-        add_param("subtheme_role", param=Param(None, SubThemeRole | NoneType))
-        add_param("font_role", param=Param(None, PairColorRole | NoneType))
+        add_param("color_role", param=Param(None, SubThemeRole | None))
+        add_param("subtheme_role", param=Param(None, SubThemeRole | None))
+        add_param("font_role", param=Param(PairColorRole.InverseSurface, PairColorRole))
         add_param("bg_color", "background_color", param=Param(None, tuple | NoneType, _validate_color, convertor=_convert_color))
         add_param("bd_color", "border_color", param=Param(None, tuple | NoneType, _validate_color, convertor=_convert_color))
         add_param("fn_color", "font_color", param=Param(None, tuple | NoneType, _validate_color, convertor=_convert_color))
-        add_param("tt", "transition_time", param=Param(None, int | float | NoneType, _validate_tt))
-        add_param("te", "transition_easing", param=Param(None, Callable | NoneType))
+        add_param("t_time", "transition_time", param=Param(0.15, Number, _validate_tt))
+        add_param("t_easing", "transition_easing", param=Param(smootherstep, Callable))
+        add_param("alt", "inverted", param=Param(False, bool))
+        add_param("glass_like", "glassy", param=Param(False, bool))
+        add_param("ripple", "ripple_effect", param=Param(True, bool))
+        add_param("bg_variant", param=Param(False, bool))
 
     def _add_param(self, *names: str, param: _StyleParam):
         param.name = names[-1]
@@ -283,45 +238,30 @@ class Style:
         else:
             self._on_change = weakref.ref(callback)
 
-    def _get_color(
-        self,
-        subtheme: SubThemeRole | ColorSubTheme,
-        *,
-        inverted: bool = False,
-        swap: bool = False,
-    ):
-        if type(subtheme) is SubThemeRole:
-            subtheme = self.colortheme.get_subtheme(subtheme)
+    def _get_color(self, invert: bool = False, *, default: SubThemeRole | None = None):
+        if self.subtheme_role is None and default is None:
+            raise ValueError("Subtheme role not set and default not specified.")
+        subtheme = self.colortheme.get_subtheme(self.subtheme_role or default)
         assert isinstance(subtheme, ColorSubTheme)
+        inverted = self.inverted
+        if invert:
+            inverted = not inverted
         if inverted:
-            return subtheme.on_color if swap else subtheme.on_container
-        return subtheme.color if swap else subtheme.container
+            return subtheme.on_color if self.bg_variant else subtheme.on_container
+        return subtheme.color if self.bg_variant else subtheme.container
 
-    def get_content_color(
-        self,
-        subtheme: SubThemeRole | ColorSubTheme,
-        *,
-        inverted: bool = False,
-        swap: bool = False,
-    ):
-        return self.background_color or self._get_color(
-            subtheme, inverted=inverted, swap=swap
-        )
+    def get_content_color(self, *, default: SubThemeRole | None = None):
+        return self.background_color if self.background_color is not None else self._get_color(default=default)
 
-    def get_border_color(
-        self,
-        subtheme: SubThemeRole | ColorSubTheme,
-        *,
-        inverted: bool = False,
-        swap: bool = False,
-    ):
-        return self.border_color or self._get_color(
-            subtheme, inverted=not inverted, swap=swap
-        )
+    def get_border_color(self, *, default: SubThemeRole | None = None):
+        return self.border_color if self.border_color is not None else self._get_color(True, default=default)
 
-    def get_pair_color(self, font_role: PairColorRole, *, inverted: bool = False):
-        pair = self.colortheme.get_pair(font_role)
-        return pair.on_color if inverted else pair.color
+    def get_font_color(self):
+        return self.font_color if self.font_color is not None else self.get_pair_color(self.font_role)
+
+    def get_pair_color(self, pair_color_role: PairColorRole):
+        pair = self.colortheme.get_pair(pair_color_role)
+        return pair.on_color if self.inverted else pair.color
 
     def mark_state(self, state: HoverState):
         self._state = state
@@ -372,7 +312,7 @@ class Style:
 
         super().__setattr__(name, value)
 
-    def __call__(self, **kwargs: Unpack[_StyleKwargs]) -> Style:
+    def __call__(self, **kwargs: Unpack[_StyleParams]) -> Style:
         style = copy.copy(self)
         style._kwargs = copy.deepcopy(self._kwargs)
         style._kwargs.update(kwargs)
@@ -464,4 +404,4 @@ _hstate_to_state = {
     HoverState.NotHovered: "static",
 }
 
-__all__ = ["StateVariable", "Style", "_StyleKwargs"]
+__all__ = ["StateVariable", "Style"]
