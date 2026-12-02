@@ -1,274 +1,314 @@
+#GENERATED FILE! DO NOT CHANGE IT MANUALLY.
 from __future__ import annotations
-
-from collections.abc import Callable
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, TypedDict, Unpack
-
-from nevu_ui.core import Annotations
-from nevu_ui.cython.callbacks.callbacks import Callbacks
-from nevu_ui.core.classes import DictAccessMixin, GlobalsBase
-from nevu_ui.core.enums import Align, FlexJustify, Orientation, SwitchAxis
-from nevu_ui.cython.vector2 import Vector2
-from nevu_ui.components.tooltip import Tooltip
-from nevu_ui.presentation.animations import AnimationManager
-from nevu_ui.presentation.theme import SubThemeRole
-from nevu_ui.presentation.style import Style
-from nevu_ui.rendering.canvas import Canvas
-
+from typing import Any, TypedDict, TYPE_CHECKING
 if TYPE_CHECKING:
-    from nevu_ui.components.layouts import BaseLayout
+    from collections.abc import Callable
     from nevu_ui.components.checkbox_group import CheckBoxGroup
-    from nevu_ui.components.nevuobject import NevuObject
-    from nevu_ui.components.widgets import Input, Label, ProgressBar, Switch, Widget
-    from nevu_ui.presentation.theme import PairColorRole, SubThemeRole, TupleColorRole
-    from nevu_ui.presentation.style import Style
+    from nevu_ui.components.layouts.base import BaseLayout
+    from nevu_ui.components.tooltip import Tooltip
+    from nevu_ui.components.widgets.widget import Widget
+    from nevu_ui.core.annotations import SizeLike
+    from nevu_ui.core.annotations import StyleLike
+    from nevu_ui.core.classes import FlexConfig
+    from nevu_ui.core.enums import Align
+    from nevu_ui.core.enums import FlexJustify
+    from nevu_ui.core.enums import Orientation
+    from nevu_ui.core.enums import SwitchAxis
+    from nevu_ui.cython.callbacks.callbacks import Callbacks
+    from nevu_ui.cython.vector2.vector2 import Vector2
+    from nevu_ui.presentation.animations.manager import AnimationManager
+    from nevu_ui.presentation.theme import PairColorRole
+    from nevu_ui.presentation.theme import TupleColorRole
+    from nevu_ui.rendering.canvas import Canvas
 
+#NevuObject
 class _NevuObjectKwargsBase(TypedDict, total=False):
-    id: Any
+    id: str | None
     single_instance: bool
-    tooltip: Tooltip
-    subtheme_role: SubThemeRole
+    canvas: Canvas | None
+    tooltip: Tooltip | None
+    flex_config: FlexConfig | None
+    start_pos: Vector2 | tuple | list | None
     callbacks: Callbacks | dict
-    canvas: Canvas
-    bg_variant: bool
-    start_pos: list | tuple | Vector2
 
 class _NevuObjectKwargsShort(TypedDict, total=False):
     z: int
-    anim_manager: AnimationManager
+    anim_manager: AnimationManager | None
 
 class _NevuObjectKwargsLong(TypedDict, total=False):
     depth: int
-    animation_manager: AnimationManager
+    animation_manager: AnimationManager | None
 
-class _NevuObjectKwargsShortFull(_NevuObjectKwargsBase, _NevuObjectKwargsShort): ...
-class _NevuObjectKwargsLongFull(_NevuObjectKwargsBase, _NevuObjectKwargsLong): ...
-class _NevuObjectKwargs(_NevuObjectKwargsShortFull, _NevuObjectKwargsLongFull): ...
+class NevuObjectKwargsShort(_NevuObjectKwargsBase, _NevuObjectKwargsShort): ...
 
+class NevuObjectKwargsLong(_NevuObjectKwargsBase, _NevuObjectKwargsLong): ...
 
-@dataclass
-class _NevuObjectTemplate(DictAccessMixin):
-    size: Annotations.nevuobj_size
+class NevuObjectKwargs(NevuObjectKwargsShort, NevuObjectKwargsLong): ...
 
-
-class _NevuObjectGlobalsKwargs(TypedDict, total=False):
-    size: Annotations.nevuobj_size
-    style: Style | str
-
-
-class _NevuObjectGlobalsKwargsFull(_NevuObjectGlobalsKwargs, _NevuObjectKwargs): ...
-class _NevuObjectDefaults(GlobalsBase):
-    def modify(self, **kwargs: Unpack[_NevuObjectGlobalsKwargsFull]):
-        return super().modify(**kwargs)
-
-    def modify_temp(self, **kwargs: Unpack[_NevuObjectGlobalsKwargsFull]):
-        return super().modify_temp(**kwargs)
-
-class _WidgetKwargsBase(TypedDict, total=False):
+#Widget
+class _WidgetKwargsBase(_NevuObjectKwargsBase, total=False):
     clickable: bool
     hoverable: bool
-    invert_on_click: bool
-    font_role: PairColorRole
     draw_borders: bool
     draw_content: bool
-    ripple_effect: bool
     animate_color_change: bool
-    override_color: tuple[int, ...] | None
-    subtheme_role: SubThemeRole
-    glassy: bool
 
-class _WidgetKwargsShort(_NevuObjectKwargsShortFull, total=False):
-    alt: bool
+class _WidgetKwargsShort(_NevuObjectKwargsShort, total=False): ...
 
-class _WidgetKwargsLong(_NevuObjectKwargsLongFull, total=False):
-    inverted: bool
+class _WidgetKwargsLong(_NevuObjectKwargsLong, total=False): ...
 
-class _WidgetKwargsShortFull(_WidgetKwargsBase, _WidgetKwargsShort, total=False): ...
-class _WidgetKwargsLongFull(_WidgetKwargsBase, _WidgetKwargsLong, total=False): ...
-class _WidgetKwargs(_WidgetKwargsShortFull, _WidgetKwargsLongFull, total=False): ...
+class WidgetKwargsShort(_WidgetKwargsBase, _WidgetKwargsShort): ...
 
+class WidgetKwargsLong(_WidgetKwargsBase, _WidgetKwargsLong): ...
 
-class _SwitchKwargs(_WidgetKwargs, total=False):
-    axis: SwitchAxis
-    on_switch_change: Callable[[Switch, bool], None]
+class WidgetKwargs(WidgetKwargsShort, WidgetKwargsLong): ...
 
-
-class _LabelKwargs(_WidgetKwargs, total=False):
+#Label
+class _LabelKwargsBase(_WidgetKwargsBase, total=False):
     words_indent: bool
-    on_text_change: Callable[[Label, str], None]
+    on_text_change: Callable | None
 
+class _LabelKwargsShort(_WidgetKwargsShort, total=False): ...
 
-class _ButtonKwargs(_LabelKwargs, total=False):
+class _LabelKwargsLong(_WidgetKwargsLong, total=False): ...
+
+class LabelKwargsShort(_LabelKwargsBase, _LabelKwargsShort): ...
+
+class LabelKwargsLong(_LabelKwargsBase, _LabelKwargsLong): ...
+
+class LabelKwargs(LabelKwargsShort, LabelKwargsLong): ...
+
+#Button
+class _ButtonKwargsBase(_LabelKwargsBase, total=False):
     is_active: bool
     throw_errors: bool
 
+class _ButtonKwargsShort(_LabelKwargsShort, total=False): ...
 
-class _ElementSwitcherKwargs(_WidgetKwargs, total=False):
-    on_content_change: Callable
+class _ButtonKwargsLong(_LabelKwargsLong, total=False): ...
+
+class ButtonKwargsShort(_ButtonKwargsBase, _ButtonKwargsShort): ...
+
+class ButtonKwargsLong(_ButtonKwargsBase, _ButtonKwargsLong): ...
+
+class ButtonKwargs(ButtonKwargsShort, ButtonKwargsLong): ...
+
+#CheckBox
+class _CheckBoxKwargsBase(_WidgetKwargsBase, total=False):
+    toggled: bool
+    toggled_rect_opacity: int
+
+class _CheckBoxKwargsShort(_WidgetKwargsShort, total=False):
+    on_toggle: None | Callable
+    toggled_scale: int | float
+    group: None | CheckBoxGroup
+
+class _CheckBoxKwargsLong(_WidgetKwargsLong, total=False):
+    on_toggle_function: None | Callable
+    toggled_rect_scale: int | float
+    checkbox_group: None | CheckBoxGroup
+
+class CheckBoxKwargsShort(_CheckBoxKwargsBase, _CheckBoxKwargsShort): ...
+
+class CheckBoxKwargsLong(_CheckBoxKwargsBase, _CheckBoxKwargsLong): ...
+
+class CheckBoxKwargs(CheckBoxKwargsShort, CheckBoxKwargsLong): ...
+
+#ElementSwitcher
+class _ElementSwitcherKwargsBase(_WidgetKwargsBase, total=False):
+    on_content_change: Callable | None
     current_element_index: int
     current_index: int
     button_padding: int
-    words_indent: bool
     arrow_width: int
     left_text: str
+    words_indent: bool
     left_key: Any
     right_text: str
     right_key: Any
 
+class _ElementSwitcherKwargsShort(_WidgetKwargsShort, total=False): ...
 
-class _InputKwargs(_WidgetKwargs, total=False):
+class _ElementSwitcherKwargsLong(_WidgetKwargsLong, total=False): ...
+
+class ElementSwitcherKwargsShort(_ElementSwitcherKwargsBase, _ElementSwitcherKwargsShort): ...
+
+class ElementSwitcherKwargsLong(_ElementSwitcherKwargsBase, _ElementSwitcherKwargsLong): ...
+
+class ElementSwitcherKwargs(ElementSwitcherKwargsShort, ElementSwitcherKwargsLong): ...
+
+#Input
+class _InputKwargsBase(_WidgetKwargsBase, total=False):
     is_active: bool
     multi_line: bool
     allow_paste: bool
     words_indent: bool
-    max_characters: int
-    blacklist: list | tuple | str
-    whitelist: list | tuple | str
+    max_characters: int | None
+    blacklist: list | str | None | tuple
+    whitelist: list | str | None | tuple
     padding: list | tuple
     cursor_width: int
     default: str
     placeholder: str
-    on_change_function: Callable[[Input, str], None] | None
+    on_change_function: Any
 
+class _InputKwargsShort(_WidgetKwargsShort, total=False): ...
 
-class _ProgressBarKwargsLong(TypedDict, total=False):
-    start_value: float
-    end_value: float
-    current_value: float
-    filled_rect_role: PairColorRole
-    on_current_value_change: Callable[[ProgressBar, float], None]
+class _InputKwargsLong(_WidgetKwargsLong, total=False): ...
 
+class InputKwargsShort(_InputKwargsBase, _InputKwargsShort): ...
 
-class _ProgressBarKwargsShort(TypedDict, total=False):
-    start: float
-    end: float
-    current: float
+class InputKwargsLong(_InputKwargsBase, _InputKwargsLong): ...
+
+class InputKwargs(InputKwargsShort, InputKwargsLong): ...
+
+#ProgressBar
+class _ProgressBarKwargsBase(_WidgetKwargsBase, total=False): ...
+
+class _ProgressBarKwargsShort(_WidgetKwargsShort, total=False):
+    start: int | float
+    end: int | float
+    current: int | float
+    on_value_change: None | Callable
     role: PairColorRole
-    on_value_change: Callable[[ProgressBar, float], None]
 
+class _ProgressBarKwargsLong(_WidgetKwargsLong, total=False):
+    start_value: int | float
+    end_value: int | float
+    current_value: int | float
+    on_current_value_change: None | Callable
+    filled_rect_role: PairColorRole
 
-class _ProgressBarKwargsLongFull(_ProgressBarKwargsLong, _WidgetKwargs): ...
-class _ProgressBarKwargsShortFull(_ProgressBarKwargsShort, _WidgetKwargs): ...
-class _ProgressBarKwargs(_ProgressBarKwargsLongFull, _ProgressBarKwargsShortFull, _WidgetKwargs): ...
+class ProgressBarKwargsShort(_ProgressBarKwargsBase, _ProgressBarKwargsShort): ...
 
+class ProgressBarKwargsLong(_ProgressBarKwargsBase, _ProgressBarKwargsLong): ...
 
-class _SliderKwargsBase(TypedDict, total=False):
-    bar_style: Style
-    step: float
+class ProgressBarKwargs(ProgressBarKwargsShort, ProgressBarKwargsLong): ...
+
+#Slider
+class _SliderKwargsBase(_ProgressBarKwargsBase, total=False):
+    step: int | float
     bar_font_role: TupleColorRole
 
-class _SliderKwargsShort(_ProgressBarKwargsShort, _SliderKwargsBase, total=False):
+class _SliderKwargsShort(_ProgressBarKwargsShort, total=False):
     pad_x: int
     pad_y: int
 
-class _SliderKwargsLong(_ProgressBarKwargsLong, _SliderKwargsBase, total=False):
+class _SliderKwargsLong(_ProgressBarKwargsLong, total=False):
     padding_x: int
     padding_y: int
 
-class _SliderKwargsShortFull(_SliderKwargsShort, _WidgetKwargs): ...
-class _SliderKwargsLongFull(_SliderKwargsLong, _WidgetKwargs): ...
-class _SliderKwargs(_SliderKwargsShortFull, _SliderKwargsLongFull, _WidgetKwargs): ...
+class SliderKwargsShort(_SliderKwargsBase, _SliderKwargsShort): ...
 
+class SliderKwargsLong(_SliderKwargsBase, _SliderKwargsLong): ...
 
-class _RectCheckBoxKwargsBase(TypedDict, total=False):
-    toggled: bool
-    toggled_rect_opacity: int
+class SliderKwargs(SliderKwargsShort, SliderKwargsLong): ...
 
-class _RectCheckBoxKwargsShort(_RectCheckBoxKwargsBase, total=False):
-    on_toggle: Callable | None
-    group: CheckBoxGroup
-    toggled_scale: float
+#Switch
+class _SwitchKwargsBase(_WidgetKwargsBase, total=False):
+    axis: SwitchAxis
+    on_switch_change: None | Callable
+    easing_func: Callable
+    circle_size: float | int
 
-class _RectCheckBoxKwargsLong(_RectCheckBoxKwargsBase, total=False):
-    on_toggle_function: Callable | None
-    checkbox_group: CheckBoxGroup
-    toggled_rect_scale: float
+class _SwitchKwargsShort(_WidgetKwargsShort, total=False):
+    anim_time: float
 
-class _RectCheckBoxKwargsShortFull(_RectCheckBoxKwargsShort, _WidgetKwargs): ...
-class _RectCheckBoxKwargsLongFull(_RectCheckBoxKwargsLong, _WidgetKwargs): ...
-class _RectCheckBoxKwargs(_RectCheckBoxKwargsShortFull, _RectCheckBoxKwargsLongFull, _WidgetKwargs): ...
+class _SwitchKwargsLong(_WidgetKwargsLong, total=False):
+    animation_time: float
 
+class SwitchKwargsShort(_SwitchKwargsBase, _SwitchKwargsShort): ...
 
-@dataclass
-class _WidgetTemplate(_NevuObjectTemplate): ...
+class SwitchKwargsLong(_SwitchKwargsBase, _SwitchKwargsLong): ...
 
-@dataclass
-class _LabelTemplate(_WidgetTemplate):
-    text: str
+class SwitchKwargs(SwitchKwargsShort, SwitchKwargsLong): ...
 
-@dataclass
-class _ElementSwitcherTemplate(_WidgetTemplate):
-    elements: Any | list | None = None
+#BaseLayout
+class _BaseLayoutKwargsBase(_NevuObjectKwargsBase, total=False):
+    bg_widget: Widget | None
 
-@dataclass
-class _InputTemplate(_WidgetTemplate):
-    text: str
+class _BaseLayoutKwargsShort(_NevuObjectKwargsShort, total=False): ...
 
-@dataclass
-class _SwitchTemplate(_WidgetTemplate):
-    state: bool
+class _BaseLayoutKwargsLong(_NevuObjectKwargsLong, total=False): ...
 
+class BaseLayoutKwargsShort(_BaseLayoutKwargsBase, _BaseLayoutKwargsShort): ...
 
-class _WidgetGlobalsKwargs(_NevuObjectGlobalsKwargsFull, _WidgetKwargs): ...
-class _WidgetDefaults(GlobalsBase):
-    def modify(self, **kwargs: Unpack[_WidgetGlobalsKwargs]):
-        return super().modify(**kwargs)
+class BaseLayoutKwargsLong(_BaseLayoutKwargsBase, _BaseLayoutKwargsLong): ...
 
-    def modify_temp(self, **kwargs: Unpack[_WidgetGlobalsKwargs]):
-        return super().modify_temp(**kwargs)
+class BaseLayoutKwargs(BaseLayoutKwargsShort, BaseLayoutKwargsLong): ...
 
+#Grid
+class _GridKwargsBase(_BaseLayoutKwargsBase, total=False): ...
 
-class _LayoutTypeKwargs(_NevuObjectKwargs, total=False):
-    bg_widget: Widget
+class _GridKwargsShort(_BaseLayoutKwargsShort, total=False):
+    y: int | float
+    x: int | float
 
+class _GridKwargsLong(_BaseLayoutKwargsLong, total=False):
+    column: int | float
+    row: int | float
 
-class _StackKwargsBase(TypedDict, total=False):
-    spacing: float
+class GridKwargsShort(_GridKwargsBase, _GridKwargsShort): ...
+
+class GridKwargsLong(_GridKwargsBase, _GridKwargsLong): ...
+
+class GridKwargs(GridKwargsShort, GridKwargsLong): ...
+
+#Stack
+class _StackKwargsBase(_BaseLayoutKwargsBase, total=False):
+    spacing: int | float
     basic_alignment: Align
     orientation: Orientation
 
-class _StackKwargs(_StackKwargsBase, _LayoutTypeKwargs): ...
+class _StackKwargsShort(_BaseLayoutKwargsShort, total=False): ...
 
+class _StackKwargsLong(_BaseLayoutKwargsLong, total=False): ...
 
-class _ScrollableKwargsBase(_LayoutTypeKwargs, total=False):
-    key_power: int
-    scroll_power: int
+class StackKwargsShort(_StackKwargsBase, _StackKwargsShort): ...
+
+class StackKwargsLong(_StackKwargsBase, _StackKwargsLong): ...
+
+class StackKwargs(StackKwargsShort, StackKwargsLong): ...
+
+#Scroll
+class _ScrollKwargsBase(_BaseLayoutKwargsBase, total=False):
+    key_power: int | float
+    scroll_power: int | float
     inverted_scrolling: bool
     scrollbar_relative_size: Vector2 | None
-    basic_alignment: Align
+    basic_alignment: Align | None
     append_key: Any
     descend_key: Any
-    spacing: float
+    spacing: int | float
     orientation: Orientation
 
-class _ScrollableKwargs(_ScrollableKwargsBase, _LayoutTypeKwargs): ...
+class _ScrollKwargsShort(_BaseLayoutKwargsShort, total=False): ...
 
+class _ScrollKwargsLong(_BaseLayoutKwargsLong, total=False): ...
 
-class _Grid_Specifics_rc(TypedDict, total=False):
-    row: float
-    column: float
+class ScrollKwargsShort(_ScrollKwargsBase, _ScrollKwargsShort): ...
 
-class _Grid_Specifics_xy(TypedDict, total=False):
-    x: float
-    y: float
+class ScrollKwargsLong(_ScrollKwargsBase, _ScrollKwargsLong): ...
 
-class _GridKwargs_rc(_Grid_Specifics_rc, _LayoutTypeKwargs): ...
-class _GridKwargs_xy(_Grid_Specifics_xy, _LayoutTypeKwargs): ...
-class _GridKwargs_uni(_GridKwargs_rc, _GridKwargs_xy, _LayoutTypeKwargs): ...
+class ScrollKwargs(ScrollKwargsShort, ScrollKwargsLong): ...
 
-class _MenuKwargs(_LayoutTypeKwargs, total=False):
-    main_layout: BaseLayout
+#Menu
+class _MenuKwargsBase(_BaseLayoutKwargsBase, total=False):
+    main_layout: BaseLayout | None
+    centered: bool
 
-class _ColorPickerKwargs(_GridKwargs_uni, total=False):
-    on_change_function: Any
-    raise_errors: bool
-    item_size: Vector2
-    margin: int
-    input_style: Style
-    label_style: Style
+class _MenuKwargsShort(_BaseLayoutKwargsShort, total=False): ...
 
+class _MenuKwargsLong(_BaseLayoutKwargsLong, total=False): ...
 
-class _FlexKwargs(_LayoutTypeKwargs, total=False):
+class MenuKwargsShort(_MenuKwargsBase, _MenuKwargsShort): ...
+
+class MenuKwargsLong(_MenuKwargsBase, _MenuKwargsLong): ...
+
+class MenuKwargs(MenuKwargsShort, MenuKwargsLong): ...
+
+#Flex
+class _FlexKwargsBase(_BaseLayoutKwargsBase, total=False):
     orientation: Orientation
     wrap: bool
     justify_content: FlexJustify
@@ -276,117 +316,148 @@ class _FlexKwargs(_LayoutTypeKwargs, total=False):
     gap: int | float | Vector2
     max_wrap_size: int | float
 
+class _FlexKwargsShort(_BaseLayoutKwargsShort, total=False): ...
 
-@dataclass
-class _LayoutTemplate(_NevuObjectTemplate):
-    content: list | None = None
+class _FlexKwargsLong(_BaseLayoutKwargsLong, total=False): ...
 
+class FlexKwargsShort(_FlexKwargsBase, _FlexKwargsShort): ...
 
-@dataclass
-class _GridTemplate(_NevuObjectTemplate):
-    content: dict[tuple[int | float, int | float], NevuObject] | None = None
+class FlexKwargsLong(_FlexKwargsBase, _FlexKwargsLong): ...
 
+class FlexKwargs(FlexKwargsShort, FlexKwargsLong): ...
 
-@dataclass
-class _GridTemplateShort(_NevuObjectTemplate):
-    content: dict[int | float, NevuObject] | None = None
+class _TypedNevuObject:
+    id: str | None
+    single_instance: bool
+    z: int
+    canvas: Canvas | None
+    tooltip: Tooltip | None
+    flex_config: FlexConfig | None
+    start_pos: Vector2
+    animation_manager: AnimationManager
+    callbacks: Callbacks
 
+class _TypedWidget:
+    clickable: bool
+    hoverable: bool
+    draw_borders: bool
+    draw_content: bool
+    animate_color_change: bool
 
-@dataclass
-class _AlignTemplate(_NevuObjectTemplate):
-    content: list[tuple[Align, NevuObject]] | None = None
+class _TypedLabel:
+    words_indent: bool
+    on_text_change: Callable | None
 
-class KwargsLibrary:
+class _TypedButton:
+    is_active: bool
+    throw_errors: bool
 
-    # NevuObject
-    type NevuObjectAll = _NevuObjectKwargs
-    type NevuObjectShort = _NevuObjectKwargsShort
-    type NevuObjectLong = _NevuObjectKwargsLong
+class _TypedCheckBox:
+    on_toggle_function: None | Callable
+    toggled: bool
+    toggled_rect_scale: int | float
+    checkbox_group: None | CheckBoxGroup
+    toggled_rect_opacity: int
 
-    # Widget
-    type WidgetAll = _WidgetKwargs
-    type WidgetShort = _WidgetKwargsShortFull
-    type WidgetLong = _WidgetKwargsLongFull
+class _TypedElementSwitcher:
+    on_content_change: Callable | None
+    current_element_index: int
+    button_padding: int
+    arrow_width: int
+    left_text: str
+    words_indent: bool
+    left_key: Any
+    right_text: str
+    right_key: Any
 
-    # Progressbar
-    type ProgressbarAll = _ProgressBarKwargs
-    type ProgressbarShort = _ProgressBarKwargsShortFull
-    type ProgressbarLong = _ProgressBarKwargsLongFull
-
-    # Slider
-    type SliderAll = _SliderKwargs
-    type SliderShort = _SliderKwargsShortFull
-    type SliderLong = _SliderKwargsLongFull
-
-    # Checkbox
-    type CheckboxAll = _RectCheckBoxKwargs
-    type CheckboxShort = _RectCheckBoxKwargsShortFull
-    type CheckboxLong = _RectCheckBoxKwargsLongFull
-
-    # Switch
-    type SwitchAll = _SwitchKwargs
-
-    # Label
-    type LabelAll = _LabelKwargs
-
-    # Button
-    type ButtonAll = _ButtonKwargs
-
-    # ElementSwitcher
-    type ElementSwitcherAll = _ElementSwitcherKwargs
-
-    # Input
-    type InputAll = _InputKwargs
-
-    # Layout
-    type LayoutAll = _LayoutTypeKwargs
-
-    # Stack
-    type StackAll = _StackKwargs
-
-    # Scrollable
-    type ScrollableAll = _ScrollableKwargs
-
-    # Grid
-    type GridAll = _GridKwargs_uni
-    type GridShort = _GridKwargs_xy
-    type GridLong = _GridKwargs_rc
-
-    # ColorPicker
-    type ColorPickerAll = _ColorPickerKwargs
-
-    # Flex
-    type FlexAll = _FlexKwargs
-
-#OH MY FING GOD.
-class _ParamGlobalsKwargs(
-    _NevuObjectGlobalsKwargsFull,
-    _SwitchKwargs,
-    _ButtonKwargs,
-    _ElementSwitcherKwargs,
-    _InputKwargs,
-    _SliderKwargs,
-    _RectCheckBoxKwargs,
-    _LayoutTypeKwargs,
-    _StackKwargs,
-    _ScrollableKwargs,
-    _GridKwargs_uni,
-    _MenuKwargs,
-    _FlexKwargs,
-    total=False,
-):
+class _TypedInput:
+    is_active: bool
+    multi_line: bool
+    allow_paste: bool
+    words_indent: bool
+    max_characters: int | None
+    blacklist: list | str | None | tuple
+    whitelist: list | str | None | tuple
+    padding: list | tuple
+    cursor_width: int
+    default: str
+    placeholder: str
+    on_change_function: Any
     text: str
-    state: bool
-    elements: Any | list | None
-    content: Any
 
-class _ParamDefaults(GlobalsBase):
-    def modify(self, **kwargs: Unpack[_ParamGlobalsKwargs]):
-        return super().modify(**kwargs)
+class _TypedProgressBar:
+    start_value: int | float
+    end_value: int | float
+    current_value: int | float
+    on_current_value_change: None | Callable
+    filled_rect_role: PairColorRole
 
-    def modify_temp(self, **kwargs: Unpack[_ParamGlobalsKwargs]):
-        return super().modify_temp(**kwargs)
+class _TypedSlider:
+    step: int | float
+    padding_x: int
+    padding_y: int
+    bar_font_role: TupleColorRole
 
-nevu_object_defaults = _NevuObjectDefaults()
-widget_defaults = _WidgetDefaults()
-defaults = _ParamDefaults()
+class _TypedSwitch:
+    axis: SwitchAxis
+    on_switch_change: None | Callable
+    easing_func: Callable
+    animation_time: float
+    circle_size: float | int
+
+class _TypedBaseLayout:
+    bg_widget: Widget | None
+
+class _TypedGrid:
+    column: int | float
+    row: int | float
+
+class _TypedStack:
+    spacing: int | float
+    basic_alignment: Align
+    orientation: Orientation
+
+class _TypedScroll:
+    key_power: int | float
+    scroll_power: int | float
+    inverted_scrolling: bool
+    scrollbar_relative_size: Vector2 | None
+    basic_alignment: Align | None
+    append_key: Any
+    descend_key: Any
+    spacing: int | float
+    orientation: Orientation
+
+class _TypedMenu:
+    main_layout: BaseLayout | None
+    centered: bool
+
+class _TypedFlex:
+    orientation: Orientation
+    wrap: bool
+    justify_content: FlexJustify
+    align_items: Align
+    gap: int | float | Vector2
+    max_wrap_size: int | float
+
+class DefaultKwargs( # type: ignore
+    NevuObjectKwargs,
+    WidgetKwargs,
+    LabelKwargs,
+    ButtonKwargs,
+    CheckBoxKwargs,
+    ElementSwitcherKwargs,
+    InputKwargs,
+    ProgressBarKwargs,
+    SliderKwargs,
+    SwitchKwargs,
+    BaseLayoutKwargs,
+    GridKwargs,
+    StackKwargs,
+    ScrollKwargs,
+    MenuKwargs,
+    FlexKwargs,
+    total=False
+):
+    size: SizeLike
+    style: StyleLike
