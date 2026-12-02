@@ -1,15 +1,16 @@
-import math
+from __future__ import annotations
 from typing import Unpack, overload
-
-from nevu_ui.components._typehints import (
-    _GridKwargs_rc,
-    _GridKwargs_uni,
-    _GridKwargs_xy,
-)
 from nevu_ui.components.layouts import BaseLayout
+from nevu_ui.components._typehints import (
+    GridKwargs,
+    GridKwargsLong,
+    GridKwargsShort,
+    _TypedGrid
+)
 from nevu_ui.components.nevuobject import NevuObject
 from nevu_ui.components.widgets import Widget
-from nevu_ui.core import Annotations
+from nevu_ui.core.annotations import AnyNumber, SizeLike, StyleLike, GridContentLike
+from nevu_ui.core.enums import Bind
 from nevu_ui.core.size import _SizeRule
 from nevu_ui.core.size.rules import Cgc, Cgch, Cgcw, Gc, Gch, Gcw
 from nevu_ui.cython.logic.logic import (
@@ -21,54 +22,53 @@ from nevu_ui.cython.vector2 import Vector2
 
 _still_offset = Vector2()
 
-class Grid(BaseLayout):
-    row: int | float
-    column: int | float
-    any_number = int | float
-    content_type = dict[tuple[any_number, any_number], NevuObject]
-
+class Grid(BaseLayout, _TypedGrid):
     @overload
     def __init__(
         self,
-        content: content_type | None = None,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_GridKwargs_rc],
+        content: GridContentLike | None = None,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[GridKwargsLong],
     ): ...
     @overload
     def __init__(
         self,
-        content: content_type | None = None,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_GridKwargs_xy],
+        content: GridContentLike | None = None,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[GridKwargsShort],
     ): ...
     def __init__(
         self,
-        content: content_type | None = None,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_GridKwargs_uni],
+        content: GridContentLike | None = None,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[GridKwargs],
     ):
         super().__init__(content, size, style, **params)  # type: ignore
 
     def _add_params(self):
         super()._add_params()
-        self._add_param("column", int | float, 1)
-        self._add_param("row", int | float, 1)
-        self._add_param_link("y", "row")
-        self._add_param_link("x", "column")
+        self._add_param("column", int | float, 1, length=1)
+        self._add_param("row", int | float, 1, length=1)
+        self._add_param_link("y", "row", length=-1)
+        self._add_param_link("x", "column", length=-1)
 
     def _init_lists(self):
         super()._init_lists()
-        self.grid_coordinates = []
+        self.grid_coordinates: list[Vector2] = []
 
-    def _lazy_init(self, size: Vector2 | list, content: content_type | None = None):  # type: ignore
+    def _lazy_init(self, size: Vector2 | list, content: GridContentLike | None = None):  # type: ignore
         super()._lazy_init(size)
         self.cell_height = self.size[1] / self.row
         self.cell_width = self.size[0] / self.column
 
-    def add_items(self, content: content_type | None):  # type: ignore
+    def _system_callback_binds(self):
+        super()._system_callback_binds()
+        self._system_callbacks.bind(Bind.ItemKill, _grid_on_item_kill, add_to_end=False)
+
+    def add_items(self, content: GridContentLike | None):
         if not content:
             return
         for coords, item in content.items():
@@ -78,32 +78,31 @@ class Grid(BaseLayout):
         super()._regenerate_coordinates()
         if not self.booted: return
         self.cached_coordinates = []
-        c_vec = Vector2.from_xy(
-            self._no_borders_current_size.x / self.column,
-            self._no_borders_current_size.y / self.row,
+        cell_size = Vector2.from_xy(
+            self._current_size_no_borders.x / self.column,
+            self._current_size_no_borders.y / self.row,
         )
-        coords_marg_vec = self.coordinates + self._borders_of_current_size
-        cached_coords_append = self.cached_coordinates.append
-        for item, gr_vec in zip(self.items, self.grid_coordinates):
-            curr_cell_vec = gr_vec * c_vec
-            size_adapt_vec = (c_vec - item.get_actual_size()) / 2
-            coordinates = coords_marg_vec + curr_cell_vec + size_adapt_vec
-            item.set_coordinates(coordinates.copy())
+        coords_margin = self.coordinates + self._current_borders_size
+        for item, grid_pos in zip(self.items, self.grid_coordinates):
+            current_cell_size = grid_pos * cell_size
+            size_adapt_vec = (cell_size - item.get_actual_size()) / 2
+            coordinates = coords_margin + current_cell_size + size_adapt_vec
+            item.set_coordinates(coordinates)
             item.absolute_coordinates = get_absolute_coordinates(self, item)
-            cached_coords_append(coordinates.copy())
+            self.cached_coordinates.append(coordinates.xy)
 
     def _update_main(self):
         items = self.items
         cached_coordinates = self.cached_coordinates
-        menu = self.first_parent_menu
+        menu = self._context.menu
         if not items or not cached_coordinates or not menu:
             return
         update_items(items, cached_coordinates, menu.absolute_coordinates, _still_offset, self, False)
 
     def _parse_gcx(self, grid_cell_rule: _SizeRule, grid_cell_type: type[_SizeRule], pos: int):  # type: ignore
-        if self.first_parent_menu is None:
+        if self._context.menu is None:
             raise self._unconnected_layout_error("Gcx coords")
-        if self.first_parent_menu._window is None:
+        if self._context.menu._window is None:
             raise self._uninitialized_layout_error("Gcx coords")
         coord_type = type(grid_cell_rule)
         if coord_type is Gc:
@@ -123,17 +122,18 @@ class Grid(BaseLayout):
         elif coord_type is Cgch:
             return self._percent_helper(self.rely(self.cell_height), grid_cell_rule.value)
 
-    def add_item(self, item: NevuObject, x: any_number, y: any_number):  # type: ignore
-        range_error = ValueError(
-            f"Grid index out of range x: {x}, y: {y} "
-            + f"Grid size: {self.column}x{self.row}"
-        )
+    def add_item(self, item: NevuObject, x: AnyNumber, y: AnyNumber):  # type: ignore
         if x > self.column or y > self.row or x < 1 or y < 1:
-            raise range_error
+            raise ValueError(
+                f"Grid index out of range: x={x}, y={y}."
+                f"Grid size is {self.column}x{self.row}."
+                "Note: Grid index starts from 1."
+            )
+        added_coords = Vector2.from_xy(x - 1, y - 1)
         for coordinates in self.grid_coordinates:
-            if Vector2(coordinates) == Vector2(x - 1, y - 1):
-                raise ValueError("Grid item already exists")
-        self.grid_coordinates.append(Vector2.from_xy(x - 1, y - 1))
+            if coordinates == added_coords:
+                raise ValueError(f"Grid slot at {x}x{y} already used.")
+        self.grid_coordinates.append(added_coords)
         try:
             super().add_item(item)
         except Exception:
@@ -143,44 +143,32 @@ class Grid(BaseLayout):
     def _draw_main(self):
         draw_items(self, self.items, BaseLayout, Widget)
 
-    def get_column(self, x: any_number) -> list[NevuObject]:
-        return [
-            item
-            for item, coords in zip(self.items, self.grid_coordinates)
-            if coords[0] == x - 1
-        ]
+    def get_column(self, x: AnyNumber) -> list[NevuObject]:
+        items = zip(self.items, self.grid_coordinates)
+        return [item for item, coords in items if coords.x == x - 1]
 
-    def get_row(self, y: any_number) -> list[NevuObject]:
-        return [
-            item
-            for item, coords in zip(self.items, self.grid_coordinates)
-            if coords[1] == y - 1
-        ]
+    def get_row(self, y: AnyNumber) -> list[NevuObject]:
+        items = zip(self.items, self.grid_coordinates)
+        return [item for item, coords in items if coords.y == y - 1]
 
-    def _on_item_kill(self, item: NevuObject) -> None:
-        super()._on_item_kill(item)
-        if item in self.items:
-            idx = self.items.index(item)
-            self.items.pop(idx)
-            self.grid_coordinates.pop(idx)
-
-    def kill_item_by_pos(self, x: any_number, y: any_number) -> None:
+    def kill_item_by_pos(self, x: AnyNumber, y: AnyNumber) -> None:
         widget = self.get_item(x, y)
         if widget:
             self.kill_item(widget)
 
     def get_item_grid(self, item: NevuObject) -> Vector2 | None:
-        for i, coords in enumerate(self.grid_coordinates):
-            if self.items[i] == item:
+        for grid_item, coords in zip(self.items, self.grid_coordinates):
+            if grid_item == item:
                 return coords
-        return None
 
-    def get_item(self, x: any_number, y: any_number) -> NevuObject | None:
-        target_coords = (x - 1, y - 1)
-        for i, coords in enumerate(self.grid_coordinates):
-            if math.isclose(coords[0], target_coords[0]) and math.isclose(
-                coords[1], target_coords[1]
-            ):
-                return self.items[i]
+    def get_item(self, x: AnyNumber, y: AnyNumber) -> NevuObject | None:
+        for item, coords in zip(self.items, self.grid_coordinates):
+            if coords.x == x - 1 and coords.y == y - 1:
+                return item
 
-__all__ = []
+#NOT CLASS FUNCTIONS
+def _grid_on_item_kill(self: Grid, item):
+    if item in self.items:
+        idx = self.items.index(item)
+        self.items.pop(idx)
+        self.grid_coordinates.pop(idx)
