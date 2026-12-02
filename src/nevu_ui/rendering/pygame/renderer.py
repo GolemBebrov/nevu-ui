@@ -3,15 +3,14 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, Any, override
 
+from nevu_ui.core.annotations import RGBLike, RadiusLike, Vec2LikeEx
 from nevu_ui.cython.surface.surface import Surface
 
 if TYPE_CHECKING:
     from nevu_ui.presentation.style import Style
-    from nevu_ui.rendering.pygame.gradient import GradientPygame
     from nevu_ui.rendering.raylib.gradient import ClickGradient
 
 import nevu_ui.core.modules as md
-from nevu_ui.core.annotations import Annotations
 from nevu_ui.core.enums import CacheType
 from nevu_ui.cython.vector2 import Vector2
 from nevu_ui.cython.pygame_shapes import (
@@ -34,17 +33,16 @@ class _PygameCoreNamespace(_BaseCoreNamespace):
     def get_gradient(self, style: Style) -> Any:
         if not style.gradient:
             raise ValueError("Gradient is not set in specified style.")
-        gr: GradientPygame = style.gradient
-        return gr
+        return style.gradient
 
     @override
     def draw_rect(
         self,
         surface: Surface,
-        pos: Annotations.vec2_like_v,
-        size: Annotations.vec2_like_v,
+        pos: Vec2LikeEx,
+        size: Vec2LikeEx,
         *,
-        color: Annotations.rgb_like_color = color.White,
+        color: RGBLike = color.White,
         style: Style | None = None,
     ) -> None:
         style = style or Style()
@@ -68,14 +66,14 @@ class _PygameCoreNamespace(_BaseCoreNamespace):
     def draw_line(
         self,
         surface: Surface,
-        pos_from: Annotations.vec2_like_v,
-        pos_to: Annotations.vec2_like_v,
+        pos_from: Vec2LikeEx,
+        pos_to: Vec2LikeEx,
         *,
         width: float | None = None,
-        radius: Annotations.rad_like | None = None,
+        radius: RadiusLike | None = None,
         relative: bool = False,
         relm: float | None = None,
-        color: Annotations.rgb_like_color = color.White,
+        color: RGBLike = color.White,
         style: Style | None = None,
     ) -> None:
         style = style or Style()
@@ -101,7 +99,7 @@ class _PygameCoreNamespace(_BaseCoreNamespace):
         self,
         style: Style,
         *,
-        size: Annotations.vec2_like_v | None = None,
+        size: Vec2LikeEx | None = None,
     ):
         image_path = getattr(style, "background_image", None) or getattr(style, "bg_image", None)
         if image_path is None:
@@ -155,7 +153,7 @@ class PygameRenderer(BaseRenderer):
                 raise ValueError("Gradient object does not support apply_gradient or generate_texture")
 
             if cache_available:
-                grad_surf = cache.get_or_exec(CacheType.Gradient, _create_grad)
+                grad_surf = cache.get_or_exec(CacheType.GradientSurface, _create_grad)
             else:
                 grad_surf = _create_grad()
 
@@ -168,7 +166,7 @@ class PygameRenderer(BaseRenderer):
         elif call.image_support and (getattr(style, "background_image", None) or getattr(style, "bg_image", None)):
             if cache_available:
                 image = cache.get_or_exec(
-                    CacheType.Image,
+                    CacheType.ImageSurface,
                     lambda: self.core.get_image(style, size=size),
                 )
             else:
@@ -197,12 +195,14 @@ class PygameRenderer(BaseRenderer):
     def _arrange_text(
         self,
         call: DrawTextCall,
-        pos: Annotations.vec2_like_v | None = None,
+        pos: Vec2LikeEx | None = None,
     ) -> tuple[list[str], Vector2, Vector2]:
         cache = call.cache
         style = call.style or Style()
         text = call.text
         size = call.size
+        relative = call.relative
+        relm = call.relm
         max_size = call.max_size
         max_size = max_size or size
         max_size = max_size.xy
@@ -210,11 +210,11 @@ class PygameRenderer(BaseRenderer):
         max_size.y = min(max_size.y, size.y)
 
         font, font_size = self.core.get_font(
-            style=style, cache=cache, relative=True, size=call.font_size, container_size=call.size
+            style=style, cache=cache, relative=relative, relm=relm, size=call.font_size, container_size=call.size
         )
 
         if call.unlimited_x:
-            text_size = self.core.measure_text(text, font=font, font_size=font_size)
+            text_size = self.core.measure_text(text, relative=relative, relm=relm, font=font, font_size=font_size)
             text_lines = [text]
         else:
             line_height_px = round(font_size * call.line_height)
@@ -236,6 +236,8 @@ class PygameRenderer(BaseRenderer):
                 font_size=font_size,
                 font=font,
                 max_width=max_size.x,
+                relative=relative,
+                relm=relm
             )
 
             if not call.unlimited_y:
@@ -248,7 +250,7 @@ class PygameRenderer(BaseRenderer):
                     text_lines[-1] = text_lines[-1][:-3] + "..."
 
             text_sizes = [
-                self.core.measure_text(line, font=font, font_size=font_size)
+                self.core.measure_text(line, font=font, font_size=font_size, relative=relative, relm=relm)
                 for line in text_lines
             ]
             text_size_y = len(text_lines) * line_height_px
@@ -278,17 +280,19 @@ class PygameRenderer(BaseRenderer):
     ):
         cache = call.cache
         style = call.style or Style()
+        relative = call.relative
+        relm = call.relm
         pos = Vector2(pos or call.pos or Vector2(0, 0))
 
         font, font_size = self.core.get_font(
-            style=style, cache=cache, relative=True, size=call.font_size, container_size=call.size
+            style=style, cache=cache, relative=relative, relm=relm, size=call.font_size, container_size=call.size
         )
         line_height_px = round(font_size * call.line_height)
         half_leading = (line_height_px - font_size) / 2
-        color = self.core.normalize_color(call.color or color.White)
+        font_color = self.core.normalize_color(call.color or color.White)
 
         widths = [
-            self.core.measure_text(line, font=font, font_size=font_size).x
+            self.core.measure_text(line, font=font, font_size=font_size, relative=relative, relm=relm).x
             for line in text_lines
         ]
         block_w = math.ceil(max(widths, default=0))
@@ -306,7 +310,7 @@ class PygameRenderer(BaseRenderer):
             )
             dy -= half_leading
             coordinates = Vector2.from_xy(round(pos.x + dx), round(pos.y + dy))
-            font.render(line, surface_like=surface, pos=coordinates, color=color)
+            font.render(line, surface_like=surface, pos=coordinates, color=font_color)
 
     @override
     def _borders_draw(
@@ -314,14 +318,15 @@ class PygameRenderer(BaseRenderer):
         surface: Surface,
         call: DrawBordersCall,
     ):
-        color = self.core.normalize_color(call.color or color.White)
+        bd_color = self.core.normalize_color(call.color or color.White)
         style = call.style or Style()
         pos = call.pos or (0, 0)
         pos_xy = (int(pos[0]), int(pos[1]))
-        relm = self.core.get_relm()
+        relm = call.relm if call.relm is not None else self.core.get_relm()
+        relative = call.relative
         border_width = style.border_width * relm
         width = max(1, round(border_width)) if border_width > 0 else 0
-        radius = self.core.normalize_radius(style.border_radius, relative=True, relm=relm)
+        radius = self.core.normalize_radius(style.border_radius, relative=relative, relm=relm)
 
         subject = call.original_surface if call.original_surface is not None else surface
 
@@ -334,7 +339,7 @@ class PygameRenderer(BaseRenderer):
                     surface.native,
                     radius,
                     width,
-                    color,
+                    bd_color,
                     background_color=None,
                 )
         else:
@@ -347,7 +352,7 @@ class PygameRenderer(BaseRenderer):
                     subj.native,
                     radius,
                     width,
-                    color,
+                    bd_color,
                     background_color=None,
                 )
             surface.blit(subj, pos_xy)

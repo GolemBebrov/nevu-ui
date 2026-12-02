@@ -1,16 +1,17 @@
 from __future__ import annotations
-import math
-from typing import Any, override
 
-from nevu_ui.cython.surface.surface import Surface
-from nevu_ui.presentation.style import Style
+import math
+from typing import override
+
 import nevu_ui.core.modules as md
-from nevu_ui.core.annotations import Annotations
+from nevu_ui.core.annotations import RadiusLike, RGBLike, Vec2LikeEx
 from nevu_ui.core.enums import CacheType
 from nevu_ui.core.state import nevu_state
-from nevu_ui.cython.vector2 import Vector2
 from nevu_ui.cython.raylib.raylib import begin_blend_mode, end_blend_mode
+from nevu_ui.cython.surface.surface import Surface
+from nevu_ui.cython.vector2 import Vector2
 from nevu_ui.presentation import color
+from nevu_ui.presentation.style import Style
 from nevu_ui.rendering.base_renderer import (
     BaseRenderer,
     DrawBaseCall,
@@ -40,12 +41,12 @@ class _RaylibCoreNamespace(_BaseCoreNamespace):
     def draw_line(
         self,
         surface: Surface,
-        pos_from: Annotations.vec2_like_v,
-        pos_to: Annotations.vec2_like_v,
+        pos_from: Vec2LikeEx,
+        pos_to: Vec2LikeEx,
         *,
         style: Style | None = None,
-        color: Annotations.rgb_like_color = color.White,
-        radius: Annotations.rad_like | None = None,
+        color: RGBLike = color.White,
+        radius: RadiusLike | None = None,
         width: float | None = None,
 
         relative: bool = False,
@@ -78,33 +79,17 @@ class _RaylibCoreNamespace(_BaseCoreNamespace):
                 (surface.width, surface.height),
             )
 
-    #@override
-    #def create_surface(
-    #    self,
-    #    size: Annotations.vec2_like_v,
-    #    *,
-    #    clear_color: Annotations.rgb_like_color | None = color.Blank,
-    #    normalize_color: bool = True,
-    #) -> SurfaceLike:
-    #    texture = NvRenderTexture(Vector2(size))
-    #    if clear_color is not None:
-    #        clear_color = self.normalize_color(clear_color) if normalize_color else clear_color
-    #        texture.clear(clear_color)
-    #    assert SurfaceLike.as_type(texture)
-    #    return texture
-
     @override
     def draw_rect(
         self,
         surface: Surface,
-        pos: Annotations.vec2_like_v,
-        size: Annotations.vec2_like_v,
+        pos: Vec2LikeEx,
+        size: Vec2LikeEx,
         *,
-        color: Annotations.rgb_like_color = color.White,
+        color: RGBLike = color.White,
         style: Style | None = None,
         glassy: bool = False,
     ):
-        Annotations.window_check()
         style = style or Style()
         w, h = float(size[0]), float(size[1])
         if w <= 0.0 or h <= 0.0:
@@ -130,7 +115,7 @@ class _RaylibCoreNamespace(_BaseCoreNamespace):
         self,
         style: Style,
         *,
-        size: Annotations.vec2_like_v | None = None
+        size: Vec2LikeEx | None = None
     ):
         image_path = style.background_image
 
@@ -172,7 +157,7 @@ class RaylibRenderer(BaseRenderer):
         if call.gradient_support and style.gradient:
             if cache_available:
                 gradient = cache.get_or_exec(
-                    CacheType.Gradient,
+                    CacheType.GradientSurface,
                     lambda: self.core.get_gradient(style = style).generate_texture(
                         int(size[0]), int(size[1])
                     ),
@@ -196,7 +181,7 @@ class RaylibRenderer(BaseRenderer):
         elif call.image_support and style.background_image:
             if cache_available:
                 image = cache.get_or_exec(
-                    CacheType.Image,
+                    CacheType.ImageSurface,
                     lambda: self.core.get_image(style, size = size),
                 )
             else:
@@ -217,7 +202,7 @@ class RaylibRenderer(BaseRenderer):
             radius = self.core.normalize_radius(style.border_radius, relative=True)
 
             begin_blend_mode(blend_mode.BLEND_ALPHA_PREMULTIPLY)
-            self.core.draw_rect(surface, Vector2(), size, color = color, style = style, glassy=call.glassy) # type: ignore
+            self.core.draw_rect(surface, Vector2(), size, color = color, style = style, glassy=style.glassy) # type: ignore
 
         else:
             begin_blend_mode(blend_mode.BLEND_ALPHA_PREMULTIPLY)
@@ -229,7 +214,7 @@ class RaylibRenderer(BaseRenderer):
     def _arrange_text(
         self,
         call: DrawTextCall,
-        pos: Annotations.vec2_like_v | None = None,
+        pos: Vec2LikeEx | None = None,
     ) -> tuple[list[str], Vector2, Vector2]:
         cache = call.cache
         style = call.style or Style()
@@ -294,7 +279,7 @@ class RaylibRenderer(BaseRenderer):
         return text_lines, result_pos, text_size
 
     @override
-    def _text_draw(  # type: ignore
+    def _text_draw(
         self,
         text_lines: list[str],
         surface: Surface,
@@ -309,8 +294,7 @@ class RaylibRenderer(BaseRenderer):
 
         font, font_size = self.core.get_font(style=style, cache=cache, relative=relative, relm=relm, size=call.font_size, container_size=call.size)
         line_height_px = round(font_size * call.line_height)
-        half_leading = (line_height_px - font_size) / 2
-        color = self.core.normalize_color(call.color or color.White)
+        font_color = self.core.normalize_color(call.color or color.White)
 
         widths = [
             self.core.measure_text(line, font=font, font_size=font_size).x
@@ -328,21 +312,23 @@ class RaylibRenderer(BaseRenderer):
                     block_w, w, i, line_height_px=line_height_px, half_leading=0, style=style
                 )
                 coordinates = (round(pos.x + dx), round(pos.y + dy))
-                rl.draw_text_ex(font.native, line, coordinates, font_size, 0, color)
+                rl.draw_text_ex(font.native, line, coordinates, font_size, 0, font_color)
             end_blend_mode()
 
-    def _borders_draw(  # type: ignore
+    @override
+    def _borders_draw(
         self,
         surface: Surface,
         call: DrawBordersCall,
     ):
-        color = call.color or color.White
+        bd_color = call.color or color.White
         style = call.style or Style()
         pos = call.pos or (0, 0)
         pos = (pos[0], pos[1])
-        relm = self.core.get_relm()
+        relm = call.relm if call.relm is not None else self.core.get_relm()
+        relative = call.relative
         width = style.border_width * relm
-        radius = self.core.normalize_radius(style.border_radius, relative=True, relm=relm)
+        radius = self.core.normalize_radius(style.border_radius, relative=relative, relm=relm)
         window = nevu_state.window
         assert window is not None
         window_renderer = window.renderer
@@ -353,7 +339,7 @@ class RaylibRenderer(BaseRenderer):
             if width <= 0:
                 window_renderer.fast_blit_sdf_vec(call.original_surface.native.texture, pos, radius, flip=True)
             else:
-                if call.glassy:
+                if style.glassy:
                     fast_blit_vec = window_renderer.fast_blit_glassy_borders_vec
                 else:
                     fast_blit_vec = window_renderer.fast_blit_borders_vec
@@ -361,7 +347,7 @@ class RaylibRenderer(BaseRenderer):
                     call.original_surface.native.texture,
                     pos,
                     radius,
-                    color,
+                    bd_color,
                     thickness=width,
                     flip=True,
                 )
