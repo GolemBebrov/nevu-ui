@@ -3,12 +3,9 @@ from __future__ import annotations
 import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, final
 
-from nevu_ui.core.state import nevu_state
-from nevu_ui.cython.cache.cache import Cache
-from nevu_ui.cython.font.font import Font
-from nevu_ui.cython.surface.surface import Surface
+from nevu_ui.core.size import _SizeRule
 from nevu_ui.core.size.rules import (
     CFill,
     CFillH,
@@ -17,18 +14,29 @@ from nevu_ui.core.size.rules import (
     FillH,
     FillW,
 )
-from nevu_ui.core.size import _SizeRule
+from nevu_ui.core.state import nevu_state
+from nevu_ui.cython.cache.cache import Cache
+from nevu_ui.cython.font.font import Font
+from nevu_ui.cython.surface.surface import Surface
 from nevu_ui.presentation.style import Style
-if TYPE_CHECKING:
 
+if TYPE_CHECKING:
     from nevu_ui.rendering.raylib.gradient import ClickGradient
-from nevu_ui.core.annotations import Annotations
-from nevu_ui.core.error_formats import format_nvtype_renderer_error
+from nevu_ui.core.annotations import (
+    RGBA,
+    NormalizedRadiusLike,
+    RadiusLike,
+    RectLike,
+    RGBLike,
+    Vec2LikeEx,
+)
 from nevu_ui.core.enums import (
     Align,
+    Backend,
     CacheType,
     RenderReturnType,
 )
+from nevu_ui.core.error_formats import format_nvtype_renderer_error
 from nevu_ui.cython.vector2 import Vector2
 from nevu_ui.presentation import color
 
@@ -63,14 +71,14 @@ class _BaseCoreNamespace(ABC):
         font_size = size if size is not None else round(self.get_font_size(style, relative=relative, relm=relm, container_size=container_size))
 
         if cache:
-            return cache.get_or_exec(CacheType.Font, lambda name=font_name, size=font_size: self._get_font(size, name))
+            return cache.get_or_exec(CacheType.FontLoaded, lambda name=font_name, size=font_size: self._get_font(size, name))
         return self._get_font(font_size, font_name)
 
     def create_surface(
         self,
-        size: Annotations.vec2_like_v,
+        size: Vec2LikeEx,
         *,
-        clear_color: Annotations.rgb_like_color | None = color.Blank,
+        clear_color: RGBLike | None = color.Blank,
         normalize_color: bool = True,
     ) -> Surface:
         surface = Surface(size)
@@ -83,10 +91,10 @@ class _BaseCoreNamespace(ABC):
     def draw_rect(
         self,
         surface: Surface,
-        pos: Annotations.vec2_like_v,
-        size: Annotations.vec2_like_v,
+        pos: Vec2LikeEx,
+        size: Vec2LikeEx,
         *,
-        color: Annotations.rgb_like_color = color.White,
+        color: RGBLike = color.White,
         style: Style | None = None,
     ) -> None: raise NotImplementedError
 
@@ -94,14 +102,14 @@ class _BaseCoreNamespace(ABC):
     def draw_line(
         self,
         surface: Surface,
-        pos_from: Annotations.vec2_like_v,
-        pos_to: Annotations.vec2_like_v,
+        pos_from: Vec2LikeEx,
+        pos_to: Vec2LikeEx,
         *,
         width: float | None = None,
-        radius: Annotations.rad_like | None = None,
+        radius: RadiusLike | None = None,
         relative: bool = False,
         relm: float | None  = None,
-        color: Annotations.rgb_like_color = color.White,
+        color: RGBLike = color.White,
         style: Style | None = None,
     ) -> None: raise NotImplementedError
 
@@ -110,7 +118,7 @@ class _BaseCoreNamespace(ABC):
         self,
         style: Style,
         *,
-        size: Annotations.vec2_like_v | None = None
+        size: Vec2LikeEx | None = None
     ): raise NotImplementedError
 
     def measure_text(
@@ -159,7 +167,6 @@ class _BaseCoreNamespace(ABC):
 
     def get_relm(self) -> float:
         """Can be used only after Window initialized"""
-        Annotations.window_check()
         rel = nevu_state.window.rel
         return (rel.x + rel.y) / 2
 
@@ -260,11 +267,11 @@ class _BaseCoreNamespace(ABC):
 
     def normalize_radius(
         self,
-        radius: Annotations.rad_like,
+        radius: RadiusLike,
         *,
         relative = False,
         relm: float | None = None
-    ) -> Annotations.normalized_radius:
+    ) -> NormalizedRadiusLike:
         if isinstance(radius, int | float):
             radius = (radius, radius, radius, radius)
 
@@ -279,16 +286,16 @@ class _BaseCoreNamespace(ABC):
 
     def normalize_color(
         self,
-        color: Annotations.rgb_like_color
-    ) -> Annotations.rgba_color:
+        color: RGBLike
+    ) -> RGBA:
         if len(color) == 3:
             return int(color[0]), int(color[1]), int(color[2]), 255
         return int(color[0]), int(color[1]), int(color[2]), int(color[3])
 
     def align_inner_rect(
         self,
-        container_rect: Annotations.rect_like,
-        inner_size: Annotations.vec2_like_v,
+        container_rect: RectLike,
+        inner_size: Vec2LikeEx,
         *,
         style: Style | None = None,
         strict_size = True,
@@ -330,34 +337,30 @@ class _BaseCall:
     relm: float | None = None
     return_type: RenderReturnType = RenderReturnType.CreateNew
     modify_object: Surface | None = None
-    pos: Annotations.vec2_like_v | None = None
+    pos: Vec2LikeEx | None = None
 
 
 @dataclass(kw_only=True, slots=True)
 class DrawBgCall(_BaseCall):
-    bg_color: Annotations.rgba_color
-    border_color: Annotations.rgba_color | None = None
+    bg_color: RGBA
+    border_color: RGBA | None = None
     style: Style | None = None
     cache: Cache | None = None
 
     gradient_support: bool = False
     image_support: bool = False
     radius_support: bool = True
-    inline: bool = False
-    glassy: bool = False
 
 
 @dataclass(kw_only=True, slots=True, unsafe_hash=True)
 class DrawBaseCall(_BaseCall):
-    color: Annotations.rgba_color
+    color: RGBA
     style: Style | None = None
     cache: Cache | None = None
 
     gradient_support: bool = False
     image_support: bool = False
     radius_support: bool = True
-    inline: bool = False
-    glassy: bool = False
 
 
 @dataclass(kw_only=True, slots=True)
@@ -367,7 +370,7 @@ class DrawTextCall(_BaseCall):
     cache: Cache | None = None
     style: Style | None = None
     font_size: int | None = None
-    color: Annotations.rgba_color | None = None
+    color: RGBA | None = None
     max_size: Vector2 | None = None
     line_height: float = 1.25
 
@@ -381,15 +384,14 @@ class DrawEffectsCall(_BaseCall):
     """Currently supported only for Raylib backend"""
     click_gradient: ClickGradient
     effect_texture: Any = None
-    radius: Annotations.rad_like | None = None
+    radius: RadiusLike | None = None
 
 
 @dataclass(kw_only=True, slots=True)
 class DrawBordersCall(_BaseCall):
     original_surface: Surface
     style: Style | None = None
-    color: Annotations.rgba_color | None = None
-    glassy: bool = False
+    color: RGBA | None = None
 
 
 class BaseRenderer(ABC):
@@ -498,8 +500,8 @@ class BaseRenderer(ABC):
             gradient_support=call.gradient_support,
             image_support=call.image_support,
             radius_support=call.radius_support,
-            inline=call.inline,
-            glassy=call.glassy,
+            relative=call.relative,
+            relm=call.relm,
         )
         borders_call = DrawBordersCall(
             original_surface=None,
@@ -507,6 +509,8 @@ class BaseRenderer(ABC):
             size=call.size,
             color=call.border_color,
             style=call.style or Style(),
+            relative=call.relative,
+            relm=call.relm,
         )
         try:
             match return_type:
@@ -563,7 +567,7 @@ class BaseRenderer(ABC):
     def _arrange_text(
         self,
         call: DrawTextCall,
-        pos: Annotations.vec2_like_v | None = None,
+        pos: Vec2LikeEx | None = None,
     ) -> tuple[list[str], Vector2, Vector2]:
         raise NotImplementedError
 
@@ -582,3 +586,17 @@ class BaseRenderer(ABC):
         gradient: ClickGradient,
         surface: Surface,
     ): raise NotImplementedError
+
+@final
+class UnselectedRenderer():
+    def select(self, backend: Backend):
+        match backend:
+            case Backend.Pygame:
+                from .pygame.renderer import PygameRenderer
+                self.__class__ = PygameRenderer #type: ignore
+            case Backend.RayLib:
+                from .raylib.renderer import RaylibRenderer
+                self.__class__ = RaylibRenderer #type: ignore
+        self.__init__()
+
+widget_renderer = UnselectedRenderer()
