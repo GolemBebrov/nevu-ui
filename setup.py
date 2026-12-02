@@ -163,6 +163,10 @@ def get_extensions():
             "src/nevu_ui/cython/cache/cache.pyx",
         ),
         get_extension(
+            "nevu_ui.cython.context.context",
+            "src/nevu_ui/cython/context/context.pyx",
+        ),
+        get_extension(
             "nevu_ui.cython.logic.logic", "src/nevu_ui/cython/logic/logic.pyx"
         ),
         get_extension(
