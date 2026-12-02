@@ -1,4 +1,4 @@
-# distutils: language = c++
+# distutils: language = c
 # cython: language_level=3
 # cython: boundscheck=False
 # cython: wraparound=False
@@ -37,12 +37,12 @@ cdef class Cache:
             wl[i] = False
 
         for item in blacklist:
-            idx = <int>item.value
+            idx = <int>item
             if 0 <= idx < 32:
                 bl[idx] = True
 
         for item in whitelist:
-            idx = <int>item.value
+            idx = <int>item
             if 0 <= idx < 32:
                 wl[idx] = True
 
@@ -54,6 +54,20 @@ cdef class Cache:
         blacklist = blacklist or []
         whitelist = whitelist or list(CacheType.__members__.values())
         self.c_clear_selected(blacklist, whitelist)
+
+    cdef inline void c_clear_single(self, int type_idx):
+        if 0 <= type_idx < 32:
+            self.cache_arr[type_idx] = None
+
+    cdef inline void c_clear_multiple(self, tuple args):
+        for i in range(len(args)):
+            self.c_clear_single(<int>args[i])
+
+    def clear_multiple(self, *types):
+        self.c_clear_multiple(types)
+
+    def clear_single(self, type not None):
+        self.c_clear_single(<int>type)
 
     cdef inline object c_get(self, int type_idx):
         return self.cache_arr[type_idx]
