@@ -1,30 +1,48 @@
+from __future__ import annotations
 import copy
 from collections.abc import Callable
-from typing import Unpack
+from typing import Unpack, overload
 
+from nevu_ui.core.annotations import SizeLike, StyleLike
+from nevu_ui.components._typehints import (
+    LabelKwargs,
+    LabelKwargsLong,
+    LabelKwargsShort,
+    _TypedLabel
+)
 import nevu_ui.core.modules as md
-from nevu_ui.components._typehints import _LabelKwargs, _LabelTemplate
+from nevu_ui.components._templates import _LabelTemplate
 from nevu_ui.components.widgets.widget import Widget
-from nevu_ui.core import Annotations, nevu_state
+from nevu_ui.core import nevu_state
 from nevu_ui.core.enums import CacheType, RenderReturnType
 from nevu_ui.core.size.rules import Auto
 from nevu_ui.cython.vector2 import Vector2
 from nevu_ui.cython.raylib.raylib import begin_blend_mode, end_blend_mode
 from nevu_ui.rendering import DrawTextCall
 
-
-class Label(Widget):
-    # === Params ===
-    words_indent: bool
-    on_text_change: Callable
-    # ==============
-
+class Label(Widget, _TypedLabel):
+    @overload
     def __init__(
         self,
         text: str,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_LabelKwargs],
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[LabelKwargsLong],
+    ): ...
+    @overload
+    def __init__(
+        self,
+        text: str,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[LabelKwargsShort],
+    ): ...
+    def __init__(
+        self,
+        text: str,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[LabelKwargs],
     ):
         if isinstance(size, Auto):
             size = (size, size)
@@ -33,13 +51,14 @@ class Label(Widget):
 
     def _add_params(self):
         super()._add_params()
+        self._param_meta_require(Callable)
         self._add_param("words_indent", bool, False)
-        self._add_param("on_text_change", (type(None), Callable), None)
+        self._add_param("on_text_change", Callable | None, None)
 
     def _recalculate_auto_size(self):
         if not self._auto_sized or not hasattr(self, "_auto_sized_padding"):
             return
-        self.cache.clear_selected(whitelist=[CacheType.RelSize, CacheType.TextArgs])
+        self.cache.clear_multiple(CacheType.CurrentSize, CacheType.TextArgs)
         _, text_surface = self.cache.get_or_exec(CacheType.TextArgs, self._create_text_surf)
 
         ratio_x = self._resize_ratio.x if self._resize_ratio.x != 0 else 1.0
@@ -53,13 +72,16 @@ class Label(Widget):
             text_surface.height / ratio_y + pad_y,
         )
         self.original_size = self.size.copy()
-        self.cache.clear_selected(whitelist=[CacheType.RelSize])
+        self.cache.clear_single(CacheType.CurrentSize)
         self._regen_surface()
         self._changed = True
         self.clear_surfaces()
         self._normalize_borderradius()
-        if nevu_state.window is not None:
-            nevu_state.window.mark_dirty()
+        context = self._context
+        if not context: return
+        window = context.window
+        if not window: return
+        window.mark_dirty()
 
     def _lazy_init(self, size: Vector2 | list, text: str):  # type: ignore
         super()._lazy_init(size)

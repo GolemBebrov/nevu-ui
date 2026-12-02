@@ -1,33 +1,47 @@
+from __future__ import annotations
 from collections.abc import Callable
-from typing import Any, Unpack
+from typing import Unpack, overload
 
+from nevu_ui.core.annotations import SizeItemLike, SizeLike, StyleLike
+from nevu_ui.components._typehints import (
+    CheckBoxKwargs,
+    CheckBoxKwargsLong,
+    CheckBoxKwargsShort,
+    _TypedCheckBox
+)
 import nevu_ui.core.modules as md
-from nevu_ui.components._typehints import _RectCheckBoxKwargs, nevu_object_defaults
+from nevu_ui.components._defaults import defaults
 from nevu_ui.components.widgets.widget import Widget
-from nevu_ui.core import Annotations
-from nevu_ui.core.enums import BindType, RenderReturnType
+from nevu_ui.core.enums import Bind, RenderReturnType
 from nevu_ui.core.size import _SizeRule
 from nevu_ui.core.state import nevu_state
 from nevu_ui.cython.vector2 import Vector2
 from nevu_ui.rendering import DrawBaseCall
 
-class CheckBox(Widget):
-    # === Params ===
-    on_toggle_function: Callable | None
-    toggled: bool
-    toggled_rect_scale: int | float
-    checkbox_group: Any
-    toggled_rect_opacity: int
-    # ==============
 
+class CheckBox(Widget, _TypedCheckBox):
+    @overload
     def __init__(
         self,
-        size: Annotations.nevuobj_size | Annotations.size_item = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_RectCheckBoxKwargs],
+        size: SizeLike | SizeItemLike = None,
+        style: StyleLike = None,
+        **params: Unpack[CheckBoxKwargsLong],
+    ): ...
+    @overload
+    def __init__(
+        self,
+        size: SizeLike | SizeItemLike = None,
+        style: StyleLike = None,
+        **params: Unpack[CheckBoxKwargsShort],
+    ): ...
+    def __init__(
+        self,
+        size: SizeLike | SizeItemLike = None,
+        style: StyleLike = None,
+        **params: Unpack[CheckBoxKwargs],
     ):
         if size is None:
-            size = nevu_object_defaults.library.get("size")
+            size = defaults.library.get("size")
         if isinstance(size, int | float):
             size = Vector2.from_xy(size, size)
         elif isinstance(size, _SizeRule):
@@ -37,7 +51,9 @@ class CheckBox(Widget):
 
     def _system_callback_binds(self):
         super()._system_callback_binds()
-        self._system_callbacks.bind(BindType.Click, _checkbox_click, weak=True, add_to_end=False)
+        self._system_callbacks.bind(
+            Bind.Click, _checkbox_click, weak=True, add_to_end=False
+        )
 
     def _lazy_init(self, size: Vector2 | list):
         super()._lazy_init(size)
@@ -47,18 +63,20 @@ class CheckBox(Widget):
     def _add_params(self):
         from nevu_ui.components.checkbox_group import CheckBoxGroup
         super()._add_params()
-        self._add_param("on_toggle_function", type(None) | Callable, None)
-        self._add_param_link("on_toggle", "on_toggle_function")
+        self._param_meta_require(CheckBoxGroup)
+        self._add_param("on_toggle_function", type(None) | Callable, None, length=1)
+        self._add_param_link("on_toggle", "on_toggle_function", length=-1)
         self._add_param("toggled", bool, False, setter=self._toggled_setter)
         self._add_param(
             "toggled_rect_scale",
             int | float,
             0.8,
             setter=self._toggled_rect_fill_setter,
+            length=1
         )
-        self._add_param_link("toggled_scale", "toggled_rect_scale")
-        self._add_param("checkbox_group", type(None) | CheckBoxGroup, None)
-        self._add_param_link("group", "checkbox_group")
+        self._add_param_link("toggled_scale", "toggled_rect_scale", length=-1)
+        self._add_param("checkbox_group", type(None) | CheckBoxGroup, None, length=1)
+        self._add_param_link("group", "checkbox_group", length=-1)
         self._add_param("toggled_rect_opacity", int, 255)
         self._change_param_default("hoverable", True)
 
@@ -70,7 +88,6 @@ class CheckBox(Widget):
         old_value = self.toggled
         if old_value == value:
             return value
-        self.get_param_strict("toggled").value = value
         self._changed = True
         self.clear_surfaces()
         if self.on_toggle_function:
@@ -89,33 +106,25 @@ class CheckBox(Widget):
         active_size.x = max(1, int(active_size.x))
         active_size.y = max(1, int(active_size.y))
 
-        inner_radius = self._borders_of_current_size.x * 2
-        inner_radius = [inner_radius] * 4
-
-        radius = self.style.border_radius
-
-        for i in range(len(inner_radius)):
-            inner_radius[i] += radius[i]
-            inner_radius[i] = max(0, int(inner_radius[i]))
-
-        color = self.subtheme_border
+        color = self.border_color
         dot_surface = self.renderer.run_base(
             DrawBaseCall(
                 style=self.style,
                 cache=self.cache,
                 color=(color[0], color[1], color[2], self.toggled_rect_opacity),
                 size=active_size,
+                relm=self.relm(1),
                 gradient_support=False,
-                return_type=RenderReturnType.CreateNew,
-                glassy = self.glassy
+                return_type=RenderReturnType.CreateNew
             )
         )
         assert dot_surface
-        self.surface.blit(dot_surface, margin.get_int_tuple())
         if nevu_state.window.renderer_type.raylib:
             md.rl.set_texture_filter(
                 dot_surface.native.texture, md.rl.TextureFilter.TEXTURE_FILTER_BILINEAR
             )
+        self.surface.blit(dot_surface, margin.get_int_tuple())
 
+# NOT CLASS FUNCTIONS
 def _checkbox_click(self: CheckBox):
     self.toggled = not self.toggled

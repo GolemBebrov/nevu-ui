@@ -1,14 +1,18 @@
+from __future__ import annotations
 import math
-from collections.abc import Callable
-from typing import Any, Unpack
+from typing import Any, Unpack, overload
 
+from nevu_ui.core.annotations import SizeLike, StyleLike
 import nevu_ui.core.modules as md
-from nevu_ui.components._typehints import _InputKwargs
+from nevu_ui.components._typehints import (
+    InputKwargs,
+    InputKwargsLong,
+    InputKwargsShort,
+    _TypedInput
+)
 from nevu_ui.components.widgets.widget import Widget
-from nevu_ui.core import Annotations
-from nevu_ui.core.enums import BindType, CustomFunctions, RenderReturnType
+from nevu_ui.core.enums import Bind, CustomFunctions, RenderReturnType
 from nevu_ui.core.state import nevu_state
-from nevu_ui.cython.rect import Rect
 from nevu_ui.cython.surface.surface import Surface
 from nevu_ui.cython.vector2 import Vector2
 from nevu_ui.cython.raylib.raylib import begin_blend_mode, end_blend_mode
@@ -16,29 +20,26 @@ from nevu_ui.presentation import color
 from nevu_ui.rendering import DrawTextCall
 from nevu_ui.utils import Keys, keyboard, mouse
 
-
-class Input(Widget):
-    # === Params ===
-    max_characters: int | None
-    allow_paste: bool
-    words_indent: bool
-    is_active: bool
-    multi_line: bool
-    blacklist: list | tuple | str | None
-    whitelist: list | tuple | str | None
-    padding: list
-    cursor_width: int
-    default: str
-    placeholder: str
-    text: str
-    on_change_function: Callable[["Input", str], None] | None
-    # ==============
-
+class Input(Widget, _TypedInput):
+    @overload
     def __init__(
         self,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_InputKwargs],
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[InputKwargsLong],
+    ): ...
+    @overload
+    def __init__(
+        self,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[InputKwargsShort],
+    ): ...
+    def __init__(
+        self,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[InputKwargs],
     ):
         super().__init__(size, style, **params)
         self.text = ""
@@ -66,6 +67,7 @@ class Input(Widget):
 
     @selected.setter
     def selected(self, value):
+        if self._selected == value: return
         self._selected = value
         nevu_state.keyboard_focused = value
         if not value:
@@ -74,8 +76,7 @@ class Input(Widget):
 
     def _init_booleans(self):
         super()._init_booleans()
-        self.hoverable = False
-        self.selected = False
+        self._selected = False
         self._add_custom_flags(CustomFunctions.update_start)
 
     def _lazy_init(self, size: Vector2 | list):
@@ -94,7 +95,7 @@ class Input(Widget):
             self.cursor = None
             return
 
-        cursor.fill(self.style.get_content_color(self.subtheme_role, inverted = not self.inverted))
+        cursor.fill(self.style.get_content_color(default=self._default_subtheme_role))
         self.cursor = cursor
 
     def _text_setter(self, value: str | None):
@@ -139,15 +140,16 @@ class Input(Widget):
         self._add_param("multi_line", bool, False)
         self._add_param("allow_paste", bool, True)
         self._add_param("words_indent", bool, False)
-        self._add_param("max_characters", (int, type(None)), None)
-        self._add_param("blacklist", (list, str, type(None), tuple), None)
-        self._add_param("whitelist", (list, str, type(None), tuple), None)
-        self._add_param("padding", (list, tuple), (0, 0, 0, 0))
+        self._add_param("max_characters", int | None, None)
+        self._add_param("blacklist", list | str | None | tuple, None)
+        self._add_param("whitelist", list | str | None | tuple, None)
+        self._add_param("padding", list | tuple, (0, 0, 0, 0))
         self._add_param("cursor_width", int, 2)
         self._add_param("default", str, "")
         self._add_param("placeholder", str, "")
         self._add_param("on_change_function", Any, None)
-        self._add_param("text", str | None, None, setter=self._text_setter)
+        self._add_param("text", str | None, None, setter=self._text_setter, attr_type=str)
+        self._change_param_default("hoverable", True)
         self._block_param("text")
 
     def _process_padding(self):
@@ -328,10 +330,9 @@ class Input(Widget):
 
     def _draw_multiline_text(self, text: str):
         text = text or ""
-        font, font_size = self.get_font()
+        font, _ = self.get_font()
         line_height = int(self._get_line_height())
         lines = text.split("\n")
-        rtype = nevu_state.window.renderer_type
 
         if not lines:
             self._create_text_surface(Vector2(1, line_height))
@@ -349,27 +350,13 @@ class Input(Widget):
         )
 
         text_surf = self._text_surface
+        font_color = self.subtheme_font
         assert text_surf
 
-        if rtype.raylib:
-            with text_surf:
-                color = self.subtheme_font
-                if len(color) == 3:
-                    color = (*color, 255)
-
-                draw_text_ex = md.rl.draw_text_ex
-
-                current_y = 0
-                for line in lines:
-                    draw_text_ex(font.native, line, (0, current_y), font_size, 0, color)  # type: ignore
-                    current_y += line_height
-        else:
-            current_y = 0
-            color = self.subtheme_font
-            for line in lines:
-                if line:
-                    font.render(line, surface_like=text_surf, pos = Vector2.from_xy(0, current_y), color = color)
-                current_y += line_height
+        current_y = 0
+        for line in lines:
+            font.render(line, text_surf, Vector2.from_xy(0, current_y), font_color)
+            current_y += line_height
 
     def _draw_text(self, text_override: str | None = None):
         self.clear_surfaces()
@@ -737,7 +724,12 @@ class Input(Widget):
 
         rtype = nevu_state.window.renderer_type
         if rtype.raylib:
-            unicode_char = md.rl.get_char_pressed()
+            unicode_char = ""
+            while True:
+                result = md.rl.get_char_pressed()
+                if result == 0:
+                    break
+                unicode_char += chr(result)
         elif rtype.pygame_like:
             unicode_char = nevu_state.window.pygame_unicode
         else:
@@ -750,10 +742,10 @@ class Input(Widget):
 
     def _system_callback_binds(self):
         super()._system_callback_binds()
-        self._system_callbacks.bind(BindType.Click, _input_on_click)
-        self._system_callbacks.bind(BindType.Scroll, _input_on_scroll)
+        self._system_callbacks.bind(Bind.Click, _input_on_click)
+        self._system_callbacks.bind(Bind.Scroll, _input_on_scroll)
         self._system_callbacks.bind(
-            BindType.StyleChange, _input_on_style_change, add_to_end=False
+            Bind.StyleChange, _input_on_style_change, add_to_end=False
         )
 
     def _update_start(self):
@@ -1022,7 +1014,7 @@ class Input(Widget):
         line_height = self._get_line_height()
         measure = self._measure_text
 
-        selection_color = color.set_alpha(self.style.get_content_color(self.subtheme_role, inverted = not self.inverted), 180)
+        selection_color = color.set_alpha(self.style.get_content_color(default=self.subtheme_role), 180)
         selection_tuple_color = (selection_color[0], selection_color[1], selection_color[2], selection_color[3])
 
         if multi_line:
@@ -1058,12 +1050,7 @@ class Input(Widget):
 
             rect_x = top_left_scrolled.x + x1_offset
             rect_y = (
-                top_left_padding.y
-                + (
-                    (curr_size.y - top_left_padding.y - self.rel(self.bottom_right_padding).y)
-                    - line_height
-                )
-                / 2
+                ((curr_size.y + top_left_padding.y - self.rel(self.bottom_right_padding).y) - line_height) / 2
             )
             rect_w = max(1.0, x2_offset - x1_offset)
             rect_h = line_height
@@ -1154,6 +1141,10 @@ class Input(Widget):
                     int(cursor_size.y),
                     color,
                 )
+
+    def _scroll_pass_condition(self) -> bool:
+        return not(self.multi_line and self.max_scroll_y > 0)
+
     def _kill_base(self):
         self.selected = False
         super()._kill_base()

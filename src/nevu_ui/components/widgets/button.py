@@ -1,34 +1,51 @@
 from __future__ import annotations
-
 import copy
 from collections.abc import Callable
-from typing import Unpack
+from typing import Unpack, overload
 
-from nevu_ui.components._typehints import _ButtonKwargs
+from nevu_ui.components._typehints import (
+    ButtonKwargs,
+    ButtonKwargsLong,
+    ButtonKwargsShort,
+    _TypedButton
+)
 from nevu_ui.components.widgets.label import Label
-from nevu_ui.core import Annotations
-from nevu_ui.core.enums import BindType
+from nevu_ui.core.annotations import SizeLike, StyleLike
+from nevu_ui.core.enums import Bind
 
-class Button(Label):
-    # === Params ===
-    is_active: bool
-    throw_errors: bool
-    # ==============
-
+class Button(Label, _TypedButton):
+    @overload
     def __init__(
         self,
         function: Callable,
         text: str,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_ButtonKwargs],
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[ButtonKwargsLong],
+    ): ...
+    @overload
+    def __init__(
+        self,
+        function: Callable,
+        text: str,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[ButtonKwargsShort],
+    ): ...
+    def __init__(
+        self,
+        function: Callable,
+        text: str,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[ButtonKwargs],
     ):
         super().__init__(text, size, style, **params)
         self.function = function
 
     def _system_callback_binds(self):
         super()._system_callback_binds()
-        self._system_callbacks.bind(BindType.KeyUp, _button_on_keyup)
+        self._system_callbacks.bind(Bind.KeyUp, _button_on_keyup)
 
     def _add_params(self):
         super()._add_params()

@@ -1,16 +1,18 @@
+from __future__ import annotations
 from typing import Unpack, overload
 
+from nevu_ui.core.annotations import SizeLike, StyleLike
 import nevu_ui.core.modules as md
 from nevu_ui.components._typehints import (
-    _SliderKwargs,
-    _SliderKwargsLongFull,
-    _SliderKwargsShortFull,
+    SliderKwargs,
+    SliderKwargsLong,
+    SliderKwargsShort,
+    _TypedSlider
 )
 from nevu_ui.components.widgets.progress_bar import ProgressBar
-from nevu_ui.core import Annotations
 from nevu_ui.core.enums import (
     Align,
-    BindType,
+    Bind,
     CacheType,
     CustomFunctions,
     RenderReturnType,
@@ -19,37 +21,29 @@ from nevu_ui.core.state import nevu_state
 from nevu_ui.cython import Rect, Vector2
 from nevu_ui.cython.raylib import begin_blend_mode, end_blend_mode
 from nevu_ui.presentation.theme import TupleColorRole
-from nevu_ui.presentation.style import Style
 from nevu_ui.rendering import DrawTextCall
 from nevu_ui.utils import mouse
 
-class Slider(ProgressBar):
-    padding_x: int
-    padding_y: int
-    step: int | float
-    bar_font_role: TupleColorRole
-
+class Slider(ProgressBar, _TypedSlider):
     @overload
     def __init__(
         self,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_SliderKwargsShortFull],
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[SliderKwargsShort],
     ): ...
-
     @overload
     def __init__(
         self,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_SliderKwargsLongFull],
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[SliderKwargsLong],
     ): ...
-
     def __init__(
         self,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_SliderKwargs],
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[SliderKwargs],
     ):
         super().__init__(size, style, **params)
 
@@ -60,25 +54,26 @@ class Slider(ProgressBar):
 
     def _add_params(self):
         super()._add_params()
+        self._param_meta_require(TupleColorRole)
         self._add_param("step", int | float, 1)
-        self._add_param("padding_x", int, 10)
-        self._add_param_link("pad_x", "padding_x")
-        self._add_param("padding_y", int, 10)
-        self._add_param_link("pad_y", "padding_y")
+        self._add_param("padding_x", int, 10, length=1)
+        self._add_param_link("pad_x", "padding_x", length=-1)
+        self._add_param("padding_y", int, 10, length=1)
+        self._add_param_link("pad_y", "padding_y", length=-1)
         self._add_param("bar_font_role", TupleColorRole, TupleColorRole.InversePrimary)
         self._change_param_default("hoverable", True)
 
     def _system_callback_binds(self):
         super()._system_callback_binds()
-        self._system_callbacks.bind(BindType.Click, slider_on_click)
-        self._system_callbacks.bind(BindType.KeyUp, slider_on_keyup)
-        self._system_callbacks.bind(BindType.KeyUpAbandon, slider_on_keyup_abandon)
-        self._system_callbacks.bind(BindType.AfterStateChange, _slider_after_state_change)
-        self._system_callbacks.bind(BindType.StyleChange, _slider_on_style_change)
+        self._system_callbacks.bind(Bind.Click, slider_on_click)
+        self._system_callbacks.bind(Bind.KeyUp, slider_on_keyup)
+        self._system_callbacks.bind(Bind.KeyUpAbandon, slider_on_keyup_abandon)
+        self._system_callbacks.bind(Bind.AfterStateChange, _slider_after_state_change)
+        self._system_callbacks.bind(Bind.StyleChange, _slider_on_style_change)
 
     def _current_value_setter(self, value):
         val = super()._current_value_setter(value)
-        self.cache.clear_selected(whitelist=[CacheType.TextArgs])
+        self.cache.clear_single(CacheType.TextArgs)
         return val
 
     def _update_main(self):
@@ -90,18 +85,18 @@ class Slider(ProgressBar):
         relative_x = mouse.pos.x - self.absolute_coordinates.x
 
         slider_pos = max(
-            self._borders_of_current_size.x,
+            self._current_borders_size.x,
             min(
-                self._no_borders_current_size.x + self._borders_of_current_size.x,
+                self._current_size_no_borders.x + self._current_borders_size.x,
                 relative_x,
             ),
         )
 
-        if self._no_borders_current_size.x == 0:
+        if self._current_size_no_borders.x == 0:
             slider_perc = 0.0
         else:
-            slider_perc = (slider_pos - self._borders_of_current_size.x) / (
-                self._no_borders_current_size.x
+            slider_perc = (slider_pos - self._current_borders_size.x) / (
+                self._current_size_no_borders.x
             )
 
         value = slider_perc * (self.end_value - self.start_value) + self.start_value
@@ -134,7 +129,7 @@ class Slider(ProgressBar):
         padx = 0
         pady = 0
 
-        border_size = self._borders_of_current_size / 2
+        border_size = self._current_borders_size / 2
 
         match self.style.align_x:
             case Align.LEFT:
@@ -174,7 +169,7 @@ class Slider(ProgressBar):
 
     def _resize_content(self, resize_ratio: Vector2):
         super()._resize_content(resize_ratio)
-        self.cache.clear_selected(whitelist=[CacheType.TextArgs])
+        self.cache.clear_single(CacheType.TextArgs)
 
 
 def slider_on_click(self: Slider, *args, **kwargs):
@@ -188,9 +183,9 @@ def slider_on_keyup_abandon(self: Slider, *args, **kwargs):
     self.dragging = False
 
 def _slider_after_state_change(self: Slider, *args, **kwargs):
-    self.cache.clear_selected(whitelist=[CacheType.TextArgs])
+    self.cache.clear_single(CacheType.TextArgs)
     self._changed = True
 
 def _slider_on_style_change(self: Slider, *args, **kwargs):
-    self.cache.clear_selected(whitelist=[CacheType.TextArgs])
+    self.cache.clear_single(CacheType.TextArgs)
     self._changed = True

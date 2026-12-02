@@ -1,13 +1,16 @@
+from __future__ import annotations
 from collections.abc import Callable
-from typing import Any, Unpack, overload
+from typing import Unpack, overload
 
+from nevu_ui.core.annotations import SizeLike, StyleLike
 import nevu_ui.core.modules as md
 from nevu_ui.components._typehints import (
-    _ProgressBarKwargsLongFull,
-    _ProgressBarKwargsShortFull,
+    ProgressBarKwargs,
+    ProgressBarKwargsLong,
+    ProgressBarKwargsShort,
+    _TypedProgressBar
 )
 from nevu_ui.components.widgets.widget import Widget
-from nevu_ui.core import Annotations
 from nevu_ui.core.enums import ParamLayer, RenderReturnType
 from nevu_ui.core.state import nevu_state
 from nevu_ui.cython import Vector2
@@ -18,36 +21,26 @@ from nevu_ui.presentation import color
 from nevu_ui.rendering import DrawBaseCall
 
 
-class ProgressBar(Widget):
-    # === Params ===
-    start_value: int | float
-    end_value: int | float
-    current_value: int | float
-    filled_rect_role: PairColorRole
-    on_current_value_change: Callable | None
-    # ==============
-
+class ProgressBar(Widget, _TypedProgressBar):
     @overload
     def __init__(
         self,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_ProgressBarKwargsLongFull],
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[ProgressBarKwargsLong],
     ): ...
-
     @overload
     def __init__(
         self,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_ProgressBarKwargsShortFull],
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[ProgressBarKwargsShort],
     ): ...
-
     def __init__(
         self,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Any,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[ProgressBarKwargs],
     ):
         super().__init__(size, style, **params)
         self.set_progress_by_value(self.current_value)
@@ -58,38 +51,39 @@ class ProgressBar(Widget):
         self._changed_value = True
         self._changed_curr_val = False
         self._changed_other_val = False
-        self._supports_tuple_borderradius = False
 
     def _add_params(self):
         super()._add_params()
+        self._param_meta_require(PairColorRole)
         self._add_param(
             "start_value",
             int | float,
             0,
-            layer=ParamLayer.Top,
             setter=self._start_value_setter,
+            length=1
         )
-        self._add_param_link("start", "start_value")
+        self._add_param_link("start", "start_value", length=-1)
         self._add_param(
             "end_value",
             int | float,
             100,
-            layer=ParamLayer.Top,
             setter=self._end_value_setter,
+            length=1
         )
-        self._add_param_link("end", "end_value")
+        self._add_param_link("end", "end_value", length=-1)
         self._add_param(
             "current_value",
             int | float,
             0,
             layer=ParamLayer.Complicated,
             setter=self._current_value_setter,
+            length=1
         )
-        self._add_param_link("current", "current_value")
-        self._add_param("on_current_value_change", type(None) | Callable, None)
-        self._add_param_link("on_value_change", "on_current_value_change")
-        self._add_param("filled_rect_role", PairColorRole, PairColorRole.Background)
-        self._add_param_link("role", "filled_rect_role")
+        self._add_param_link("current", "current_value", length=-1)
+        self._add_param("on_current_value_change", None | Callable, None, length=1)
+        self._add_param_link("on_value_change", "on_current_value_change", length=-1)
+        self._add_param("filled_rect_role", PairColorRole, PairColorRole.Background, length=1)
+        self._add_param_link("role", "filled_rect_role", length=-1)
 
     @property
     def progress(self):
@@ -185,7 +179,7 @@ class ProgressBar(Widget):
         self._changed_value = False
         self._changed_curr_val = False
 
-        rsize = self._no_borders_current_size
+        rsize = self._current_size_no_borders
         relm = self.relm
         style = self.style
 
@@ -221,7 +215,7 @@ class ProgressBar(Widget):
         bar_radius = min(half_size.x / rel_unit, half_size.y / rel_unit, radius)
         bar_style = self.style(br=bar_radius)
 
-        color = self.style.get_pair_color(self.filled_rect_role, inverted = self.inverted)
+        color = self.style.get_pair_color(self.filled_rect_role)
 
         renderer = self.renderer
         bar_surface = renderer.core.create_surface(size)
@@ -239,11 +233,10 @@ class ProgressBar(Widget):
                 gradient_support=False,
                 return_type=RenderReturnType.Modify,
                 modify_object=bar_surface,
-                glassy = self.glassy
             )
         )
         coords = Vector2.from_xy(
-            self._borders_of_current_size.x, self._borders_of_current_size.y + y_decrease
+            self._current_borders_size.x, self._current_borders_size.y + y_decrease
         )
         assert self.surface
         self._create_surface(bar_surface, coords.to_tuple())

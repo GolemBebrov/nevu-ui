@@ -1,13 +1,21 @@
+from __future__ import annotations
 import copy
 from collections.abc import Callable
-from typing import Unpack
+from typing import Unpack, overload
 
+from nevu_ui.core.annotations import SizeLike, StyleLike
 import nevu_ui.core.modules as md
-from nevu_ui.components._typehints import _SwitchKwargs, _SwitchTemplate
+from nevu_ui.components._templates import _SwitchTemplate
 from nevu_ui.components.widgets.widget import Widget
-from nevu_ui.core import Annotations, nevu_state
+from nevu_ui.core.state import nevu_state
+from nevu_ui.components._typehints import (
+    SwitchKwargs,
+    SwitchKwargsLong,
+    SwitchKwargsShort,
+    _TypedSwitch
+)
 from nevu_ui.core.enums import (
-    BindType,
+    Bind,
     CacheType,
     CustomFunctions,
     ParamLayer,
@@ -26,20 +34,29 @@ from nevu_ui.rendering import DrawBaseCall
 from nevu_ui.utils import mouse, time
 
 
-class Switch(Widget):
-    # === Params ===
-    axis: SwitchAxis
-    on_switch_change: None | Callable
-    easing_func: Callable
-    animation_time: float
-    circle_size: float
-    # ==============
+class Switch(Widget, _TypedSwitch):
+    @overload
     def __init__(
         self,
         base_state: bool = False,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_SwitchKwargs],
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[SwitchKwargsLong],
+    ): ...
+    @overload
+    def __init__(
+        self,
+        base_state: bool = False,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[SwitchKwargsShort],
+    ): ...
+    def __init__(
+        self,
+        base_state: bool = False,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[SwitchKwargs],
     ):
         super().__init__(size, style, **params)
         self._template = _SwitchTemplate(self._template.size, base_state)
@@ -47,7 +64,7 @@ class Switch(Widget):
     def _init_lists(self):
         super()._init_lists()
         self._circle_coordinates = Vector2.from_xy(0, 0)
-        self._bg_circle_coords_before = Vector2.from_xy(0, 0)
+        self._circle_coordinates_before = Vector2.from_xy(0, 0)
         self._goal_circle_coords = Vector2.from_xy(0, 0)
         self._click_pos: Vector2 | None = None
         self._click_treshold = 5
@@ -75,38 +92,39 @@ class Switch(Widget):
         main_coords = 0 if axis == SwitchAxis.Horizontal else 1
         self.state = (
             self._circle_coordinates[main_coords]
-            > self._no_borders_current_size[main_coords] / 2 - self.minimal_side / 2
+            > self._current_size_no_borders[main_coords] / 2 - self.minimal_side / 2
         )
 
     def _add_params(self):
         super()._add_params()
+        self._param_meta_require(SwitchAxis, Callable)
         self._add_param("axis", SwitchAxis, SwitchAxis.Auto, layer=ParamLayer.Basic)
-        self._add_param("on_switch_change", type(None) | Callable, None)
+        self._add_param("on_switch_change", None | Callable, None)
         self._add_param("easing_func", Callable, presets.smootherstep)
-        self._add_param("animation_time", float, 0.15)
-        self._add_param_link("anim_time", "animation_time")
+        self._add_param("animation_time", float, 0.15, length=1)
+        self._add_param_link("anim_time", "animation_time", length=-1)
         self._add_param("circle_size", float | int, 0.85)
 
     def _lazy_init(self, size: Vector2 | list, state: bool = False):
         super()._lazy_init(size)
-        self.state = state
+        self._state = state
 
     def _system_callback_binds(self):
         super()._system_callback_binds()
-        self._system_callbacks.bind(BindType.Click, switch_on_click)
-        self._system_callbacks.bind(BindType.KeyUp, switch_on_keyup)
-        self._system_callbacks.bind(BindType.KeyUpAbandon, switch_on_keyup_abandon)
-        self._system_callbacks.bind(BindType.StyleChange, _switch_on_style_change)
+        self._system_callbacks.bind(Bind.Click, switch_on_click)
+        self._system_callbacks.bind(Bind.KeyUp, switch_on_keyup)
+        self._system_callbacks.bind(Bind.KeyUpAbandon, switch_on_keyup_abandon)
+        self._system_callbacks.bind(Bind.StyleChange, _switch_on_style_change)
 
     @property
-    def bg_circle_coords(self):
+    def circle_coordinates(self):
         return self._circle_coordinates
 
-    @bg_circle_coords.setter
-    def bg_circle_coords(self, value):
-        self._set_bg_circle_coords(value)
+    @circle_coordinates.setter
+    def circle_coordinates(self, value):
+        self._set_circle_coordinates(value)
 
-    def _set_bg_circle_coords(self, value, anim_time=None):
+    def _set_circle_coordinates(self, value, anim_time=None):
         anim_time = anim_time or self.animation_time
         self._goal_circle_coords = Vector2(value)
 
@@ -138,15 +156,15 @@ class Switch(Widget):
         bg_coords = self._circle_coordinates.xy
         if self._state is True:
             bg_coords[main_coord] = (
-                self._no_borders_current_size[main_coord] - self.minimal_side
+                self._current_size_no_borders[main_coord] - self.minimal_side
             )
         else:
             bg_coords[main_coord] = 0
-        self.bg_circle_coords = bg_coords
+        self.circle_coordinates = bg_coords
 
     @property
     def minimal_side(self):
-        return min(self._no_borders_current_size.x, self._no_borders_current_size.y)
+        return min(self._current_size_no_borders.x, self._current_size_no_borders.y)
 
     def _create_bg_circle(self):
         circle_size = max(0.0, min(1.0, float(self.circle_size)))
@@ -168,8 +186,7 @@ class Switch(Widget):
                 cache=None,
                 style = self.style(br = 999),
                 color=self.subtheme_font,
-                modify_object=bg_texture,
-                glassy=self.glassy,
+                modify_object=bg_texture
             )
         )
         return bg_texture
@@ -182,7 +199,7 @@ class Switch(Widget):
         circle_offset = (self.minimal_side * (1 - circle_size)) / 2
         circle_pos = (
             self._circle_coordinates
-            + self._borders_of_current_size
+            + self._current_borders_size
             + Vector2.from_xy(circle_offset, circle_offset)
         ).rounded
 
@@ -217,8 +234,8 @@ class Switch(Widget):
             pos = Vector2.from_xy(0, 0)
             click_pos = self._click_pos
             assert click_pos
-            coords_before = self._bg_circle_coords_before
-            rsize = self._no_borders_current_size
+            coords_before = self._circle_coordinates_before
+            rsize = self._current_size_no_borders
             minimal_side = self.minimal_side
 
             if self._get_correct_axis() == SwitchAxis.Horizontal:
@@ -248,7 +265,7 @@ class Switch(Widget):
                 or self._after_key_down_time > 0.5
             ):
                 self._dragging = True
-                self._bg_circle_coords_before = self._circle_coordinates.xy
+                self._circle_coordinates_before = self._circle_coordinates.xy
 
         if self._circle_changed is True:
             self._rebuild_bg()
@@ -287,7 +304,7 @@ class Switch(Widget):
         bg_coords = self._circle_coordinates.xy
         if self.state is True:
             bg_coords[main_coord] = (
-                self._no_borders_current_size[main_coord] - self.minimal_side
+                self._current_size_no_borders[main_coord] - self.minimal_side
             )
         else:
             bg_coords[main_coord] = 0

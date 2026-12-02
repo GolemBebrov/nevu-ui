@@ -1,18 +1,22 @@
+from __future__ import annotations
 import copy
 from collections.abc import Callable
-from typing import Any, Unpack
+from typing import Any, Unpack, overload
 
-import nevu_ui.core.modules as md
+from nevu_ui.core.annotations import SizeLike, StyleLike
 from nevu_ui.components._typehints import (
-    _ElementSwitcherKwargs,
-    _ElementSwitcherTemplate,
+    ElementSwitcherKwargs,
+    ElementSwitcherKwargsLong,
+    ElementSwitcherKwargsShort,
+    _TypedElementSwitcher
 )
+from nevu_ui.components._templates import _ElementSwitcherTemplate
+import nevu_ui.core.modules as md
 from nevu_ui.components.widgets.button import Button
 from nevu_ui.components.widgets.widget import Widget
-from nevu_ui.core import Annotations
 from nevu_ui.core.classes import Element, Elements
 from nevu_ui.core.enums import (
-    BindType,
+    Bind,
     CacheType,
     CustomFunctions,
     HoverState,
@@ -26,30 +30,43 @@ from nevu_ui.utils import keyboard
 
 _hovered_states = {HoverState.Clicked, HoverState.Hovered}
 
-class ElementSwitcher(Widget):
-    on_content_change: Callable | None
-    current_element_index: int
-    button_padding: int
-    arrow_width: int
-    left_text: str
-    right_text: str
-    left_key: Any
-    right_key: Any
-    words_indent: bool
-
+class ElementSwitcher(Widget, _TypedElementSwitcher):
+    button_left: Button
+    button_right: Button
+    @overload
     def __init__(
         self,
         elements: list[Element | Any | list] | None = None,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_ElementSwitcherKwargs],
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[ElementSwitcherKwargsShort],
+    ): ...
+    @overload
+    def __init__(
+        self,
+        elements: list[Element | Any | list] | None = None,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[ElementSwitcherKwargsLong],
+    ): ...
+    def __init__(
+        self,
+        elements: list[Element | Any | list] | None = None,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[ElementSwitcherKwargs],
     ):
         super().__init__(size, style, **params)
         self._template = _ElementSwitcherTemplate(size = self._template.size, elements=elements)
 
+    def _init_objects(self):
+        super()._init_objects()
+        self.button_left = None
+        self.button_right = None
+
     def _add_params(self):
         super()._add_params()
-        self._add_param("on_content_change", (type(None), Callable), None)
+        self._add_param("on_content_change", Callable | None, None)
         self._add_param("current_element_index", int, 0, setter=self._current_element_index_setter)
         self._add_param_link("current_index", "current_element_index")
         self._add_param("button_padding", int, 2)
@@ -64,7 +81,7 @@ class ElementSwitcher(Widget):
     def _system_callback_binds(self):
         super()._system_callback_binds()
         self._system_callbacks.bind(
-            BindType.StyleChange, _element_switcher_on_style_change, add_to_end=False
+            Bind.StyleChange, _element_switcher_on_style_change, add_to_end=False
         )
 
     def _init_booleans(self):
@@ -83,7 +100,6 @@ class ElementSwitcher(Widget):
 
     @property
     def _buttons_hovered(self):
-        assert self.button_left and self.button_right, "Buttons not initialized"
         return self.button_left.hover_state in _hovered_states or self.button_right.hover_state in _hovered_states
 
     def _update_start(self):
@@ -115,7 +131,6 @@ class ElementSwitcher(Widget):
         return res[0], res[1], res[2], res[3]
 
     def _shape_buttons_radius(self, offset: float):
-        assert self.button_left and self.button_right, "Buttons not initialized"
         self.button_left.style = self.style(
             border_width=0,
             border_radius=self._calc_button_radius(self.button_left.size, (0, 3), (1, 2), offset),
@@ -128,17 +143,12 @@ class ElementSwitcher(Widget):
     def _create_buttons(self):
         button_width = self._get_arrow_width()
         button_height = self.current_size.y - (self.relm(self.style.border_width) * 2) - self.button_padding * 2
-        button_kwargs = {
-            "size": Vector2.from_xy(button_width, button_height),
-            "style": self.style,
-            "z": self.z + 1,
-            "invert_on_click": False,
-            "inverted": self.inverted,
-            "subtheme_role": self.subtheme_role,
-        }
+        button_kwargs: dict = dict(size=Vector2.from_xy(button_width, button_height), style=self.style, z=self.z + 1)
 
         self.button_left = Button(self.previous, self.left_text, **button_kwargs)
         self.button_right = Button(self.next, self.right_text, **button_kwargs)
+        self._connect(self.button_left)
+        self._connect(self.button_right)
 
         self._start_buttons(self.button_left, self.button_right)
 
@@ -151,11 +161,10 @@ class ElementSwitcher(Widget):
             button._init_start()
             button.booted = True
             button._boot_up()
-            button._system_callbacks.bind(BindType.StyleChange, self._mark_dirty, weak=True)
-            button._run_callbacks(BindType.StyleChange)
+            button._system_callbacks.bind(Bind.StyleChange, self._mark_dirty, weak=True)
+            button._notify(Bind.StyleChange)
 
     def _position_buttons(self):
-        assert self.button_left and self.button_right, "Buttons not initialized"
         edge_offset = self.relm(self.style.border_width) + self.button_padding
         button_right, button_left = self.button_right, self.button_left
         current_size = self.current_size
@@ -173,34 +182,33 @@ class ElementSwitcher(Widget):
 
     def turn_off(self, *, recursive=True):
         super().turn_off(recursive=recursive)
-        if hasattr(self, "button_left") and self.button_left:
+        if self.button_left:
             self.button_left.turn_off()
-        if hasattr(self, "button_right") and self.button_right:
+        if self.button_right:
             self.button_right.turn_off()
 
     def turn_on(self, *, recursive=True):
         super().turn_on(recursive=recursive)
-        if hasattr(self, "button_left") and self.button_left:
+        if self.button_left:
             self.button_left.turn_on()
-        if hasattr(self, "button_right") and self.button_right:
+        if self.button_right:
             self.button_right.turn_on()
 
     def _set_inner_active(self, value: bool):
         super()._set_inner_active(value)
-        if hasattr(self, "button_left") and self.button_left:
+        if self.button_left:
             self.button_left._set_inner_active(value)
-        if hasattr(self, "button_right") and self.button_right:
+        if self.button_right:
             self.button_right._set_inner_active(value)
 
     def _resize_buttons(self):
-        assert self.button_left and self.button_right, "Buttons not initialized"
         self._shape_buttons_radius(self.button_padding + self.style.border_width)
         self.button_left._resize(self._resize_ratio)
         self.button_right._resize(self._resize_ratio)
 
     def _resize_content(self, resize_ratio: Vector2):
         super()._resize_content(resize_ratio)
-        self.cache.clear_selected(whitelist=[CacheType.TextArgs])
+        self.cache.clear_single(CacheType.TextArgs)
         self._position_buttons()
         self._resize_buttons()
         self._delayed_button_update = True
@@ -208,7 +216,7 @@ class ElementSwitcher(Widget):
     def _current_element_index_setter(self, index: int):
         self._changed = True
         self._delayed_button_update = True
-        self.cache.clear_selected(whitelist=[CacheType.TextArgs])
+        self.cache.clear_single(CacheType.TextArgs)
         if self.on_content_change:
             element = self.elements[index] if self.elements and 0 <= index < len(self.elements) else None
             element_text = element.text if element else "Not selected"
@@ -288,8 +296,8 @@ class ElementSwitcher(Widget):
             return
 
         self._position_buttons()
-        button_left._run_callbacks(BindType.StyleChange)
-        button_right._run_callbacks(BindType.StyleChange)
+        button_left._notify(Bind.StyleChange)
+        button_right._notify(Bind.StyleChange)
         self._delayed_button_update = False
 
     def _create_text(self):
@@ -351,7 +359,6 @@ class ElementSwitcher(Widget):
         self._delayed_button_update = True
 
     def _draw_buttons(self):
-        assert self.button_left and self.button_right, "Buttons not initialized"
         self.button_left.draw()
         self.button_right.draw()
 
@@ -363,16 +370,22 @@ class ElementSwitcher(Widget):
             **self.kwargs,
         )
 
+    def _connect_to_ctx(self, ctx):
+        super()._connect_to_ctx(ctx)
+        self.button_left._connect_to_ctx(ctx)
+        self.button_right._connect_to_ctx(ctx)
+
     def _kill_base(self):
         super()._kill_base()
-        if getattr(self, "button_left", None) is not None:
+        if self.button_left:
             self.button_left.kill()
             self.button_left = None
-        if getattr(self, "button_right", None) is not None:
+        if self.button_right:
             self.button_right.kill()
             self.button_right = None
         self._delayed_button_update = False
 
+# NOT CLASS FUNCTIONS
 def _element_switcher_on_style_change(self: ElementSwitcher):
     if not self.booted:
         return
