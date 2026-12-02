@@ -1,52 +1,45 @@
+from __future__ import annotations
 from typing import Unpack, overload
-
-from nevu_ui.components._typehints import (
-    _GridKwargs_rc,
-    _GridKwargs_uni,
-    _GridKwargs_xy,
-)
 from nevu_ui.components.layouts.grid.base import Grid
 from nevu_ui.components.nevuobject import NevuObject
-from nevu_ui.core import Annotations
-
+from nevu_ui.core.annotations import GridSingleContentLike, SizeLike, StyleLike, AnyNumber
+from nevu_ui.components._typehints import (
+    GridKwargs,
+    GridKwargsLong,
+    GridKwargsShort
+)
 
 class Column(Grid):
-    content_type = dict[Grid.any_number, NevuObject]
-
     @overload
     def __init__(
         self,
-        content: content_type | None = None,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_GridKwargs_rc],
+        content: GridSingleContentLike | None = None,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[GridKwargsLong],
     ):
         """
-        Initializes a Column object.
-        Parameters:
-        column (int | float): **WARNING: column param cannot be changed in Column**
+        WARNING: 'column' param is locked and cannot be changed in Column
         """
 
     @overload
     def __init__(
         self,
-        content: content_type | None = None,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_GridKwargs_xy],
+        content: GridSingleContentLike | None = None,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[GridKwargsShort],
     ):
         """
-        Initializes a Column object.
-        Parameters:
-        x (int | float): **WARNING: x param cannot be changed in Column**
+        WARNING: 'x' param is locked and cannot be changed in Column
         """
 
     def __init__(
         self,
-        content: content_type | None = None,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_GridKwargs_uni],
+        content: GridSingleContentLike | None = None,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[GridKwargs],
     ):
         super().__init__(content, size, style, **params)  # type: ignore
 
@@ -54,17 +47,17 @@ class Column(Grid):
         super()._add_params()
         self._block_param("column")
 
-    def add_items(self, content: content_type | None):  # type: ignore
+    def add_items(self, content: GridSingleContentLike | None):  # type: ignore
         if not content:
             return
         for ycoord, item in content.items():
             self.add_item(item, ycoord)
 
-    def kill_item_by_pos(self, y: Grid.any_number):  # type: ignore
+    def kill_item_by_pos(self, y: AnyNumber):  # type: ignore
         return super().kill_item_by_pos(1, y)
 
-    def add_item(self, item: NevuObject, y: Grid.any_number):  # type: ignore
+    def add_item(self, item: NevuObject, y: AnyNumber):  # type: ignore
         return super().add_item(item, 1, y)
 
-    def get_item(self, y: Grid.any_number) -> NevuObject | None:  # type: ignore
+    def get_item(self, y: AnyNumber) -> NevuObject | None:  # type: ignore
         return super().get_item(1, y)
