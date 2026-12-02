@@ -1,10 +1,11 @@
-# distutils: language = c++
+# distutils: language = c
 # cython: language_level=3
 # cython: boundscheck=False
 # cython: wraparound=False
 # cython: cdivision=True
 # cython: nonecheck=False
 # cython: initializedcheck=False
+
 from __future__ import annotations
 import weakref
 from nevu_ui.cython.vector2.vector2 cimport Vector2
@@ -20,8 +21,9 @@ from nevu_ui.cython.z_system.z_system cimport ZSystem, ZRequest
 from nevu_ui.cython.logic.logic cimport relm_helper, rel_helper, vec_rel_helper, get_rect
 from nevu_ui.cython.rect.rect cimport Rect
 from nevu_ui.core.enums import (
-    HoverState, CacheType, BindType, CustomFunctions
+    HoverState, CacheType, Bind, CustomFunctions
 )
+from nevu_ui.cython.context.context cimport Context
 from libc.stdint cimport uint8_t
 cimport cython
 
@@ -54,8 +56,8 @@ class WeakMethod(weakref.ref):
         return getattr(obj, self._meth_name, None)
 
 
-cdef list _clear_surfaces_whitelist = [CacheType.Image, CacheType.Gradient, CacheType.Surface,  CacheType.Borders, CacheType.Background, CacheType.Font, CacheType.TextArgs, CacheType.ClickTexture]
-
+cdef list _clear_surfaces_whitelist = [CacheType.ImageSurface, CacheType.GradientSurface, CacheType.Surface,  CacheType.Borders, CacheType.Background, CacheType.FontLoaded, CacheType.TextArgs, CacheType.ClickTexture]
+cdef Py_ssize_t _clear_surfaces_len = len(_clear_surfaces_whitelist)
 @cython.freelist(32)
 cdef class NevuCobject:
     def __cinit__(self, *args, **kwargs):
@@ -81,6 +83,8 @@ cdef class NevuCobject:
         self._auto_sized = False
         self.node_type = 0
         self._system_callbacks = Callbacks()
+        #self._context = Context()
+        self._parent = None
 
     def _add_custom_flags(self, int flags: CustomFunctions):
         self._custom_flags |= <uint8_t>flags
@@ -97,8 +101,8 @@ cdef class NevuCobject:
     cpdef Param _find_param(self, str name):
         return self._params_map.get(name)
 
-    cpdef void _add_param(self, str name, supported_classes, default, getter, setter, int layer):
-        param = Param.new(name, layer, None, default, supported_classes, getter, setter)
+    cpdef void _add_param(self, str name, supported_types, default, getter, setter, int layer):
+        param = Param.new(name, layer, None, default, supported_types, getter, setter)
         self.params.append(param)
         self._params_map[name] = param
 
@@ -165,12 +169,13 @@ cdef class NevuCobject:
     cpdef void clear_surfaces(self):
         if nevu_state.window is not None and nevu_state.window.renderer_type.raylib:
             self._clear_rl_specific()
-        self.cache.c_clear_selected(whitelist=_clear_surfaces_whitelist, blacklist=[])
+        for i in range(_clear_surfaces_len):
+            self.cache.c_clear_single(_clear_surfaces_whitelist[i])
 
     cdef inline Vector2 c_get_actual_size(self):
         return self.size * self._resize_ratio
 
-    def get_actual_size(self):
+    def get_actual_size(self) -> Vector2:
         return self.c_get_actual_size()
 
     cpdef void _update_start(self): ...
@@ -179,7 +184,7 @@ cdef class NevuCobject:
 
     cpdef void update(self):
         if not self._active or self._dead: return
-        self._c_run_callbacks(BindType.BeforeUpdate)
+        self._c_run_callbacks(Bind.BeforeUpdate)
         self._update_core()
 
         if self._custom_flags & UpdateStart:
@@ -190,7 +195,7 @@ cdef class NevuCobject:
             self._update_end()
 
         self._update_core_end()
-        self._c_run_callbacks(BindType.Update)
+        self._c_run_callbacks(Bind.Update)
 
     cpdef void _draw_start(self): ...
     cpdef void _draw_main(self): ...
@@ -198,15 +203,15 @@ cdef class NevuCobject:
     cpdef void draw(self):
         if not self._visible or self._wait_mode or self._dead: return
         self._changed = False
-        self._c_run_callbacks(BindType.BeforeDraw)
+        self._c_run_callbacks(Bind.BeforeDraw)
         if self._custom_flags & DrawStart:
             self._draw_start()
         if self._custom_flags & DrawMain:
             self._draw_main()
         if self._custom_flags & DrawEnd:
             self._draw_end()
-        self._c_run_callbacks(BindType.Draw)
-        self._c_run_callbacks(BindType.Change)
+        self._c_run_callbacks(Bind.Draw)
+        self._c_run_callbacks(Bind.Change)
 
     cdef inline void _update_core(self):
         if self.animation_manager is not None:
@@ -217,14 +222,23 @@ cdef class NevuCobject:
             self._sended_z_link = True
             self._z_request = ZRequest.new(
                 self,
-                self._ensure_func_safety(self._hover),
-                self._ensure_func_safety(self._unhover),
-                self._ensure_func_safety(self._click),
-                self._ensure_func_safety(self._kup),
-                self._ensure_func_safety(self._kup_abandon),
-                self._ensure_func_safety(self._run_callbacks),
+                self._ensure_func_weak(self._hover),
+                self._ensure_func_weak(self._unhover),
+                self._ensure_func_weak(self._click),
+                self._ensure_func_weak(self._kup),
+                self._ensure_func_weak(self._kup_abandon),
+                self._ensure_func_weak(self._notify),
             )
             nevu_state.window.add_request(self._z_request) # type: ignore
+        if self._first_update:
+            self._first_update = False
+            for function in self._first_update_functions:
+                if type(function).__name__ in ("ref", "WeakMethod"):
+                    resolved = function()
+                    if resolved is not None:
+                        resolved()
+                else:
+                    function()
         cdef list next_frame_functions = self._next_frame_functions
         cdef Py_ssize_t n = PyList_GET_SIZE(next_frame_functions)
         if n == 0: return
@@ -239,7 +253,7 @@ cdef class NevuCobject:
         next_frame_functions.clear()
 
     @staticmethod
-    def _ensure_func_safety(function):
+    def _ensure_func_weak(function):
         if function is None: return None
 
         if isinstance(function, weakref.ref):
@@ -250,7 +264,7 @@ cdef class NevuCobject:
 
         return weakref.ref(function)
 
-    def _run_callbacks(self, bind_type, *args):
+    def _notify(self, bind_type: Bind, *args):
         if self.animation_manager:
             self.animation_manager.call(bind_type)
         if not self._system_callbacks: return
@@ -291,28 +305,28 @@ cdef class NevuCobject:
         self.set_hover_state(HoverState.NotHovered)
     cpdef void set_hover_state(self, value):
         if self._hover_state == value and not self._force_state_set_continue: return
-        self._run_callbacks(BindType.StateChange, value)
+        self._notify(Bind.StateChange, value)
         if self._force_state_set_continue: self._force_state_set_continue = False
         self._hover_state = value
 
         self.style.mark_state(value)
 
         if value == HoverState.Clicked:
-            self._run_callbacks(BindType.Click)
+            self._notify(Bind.Click)
         elif value == HoverState.Hovered:
             if self._is_kup:
-                self._run_callbacks(BindType.KeyUp)
+                self._notify(Bind.KeyUp)
                 self._is_kup = False
             else:
-                self._run_callbacks(BindType.Hover)
+                self._notify(Bind.Hover)
         elif value == HoverState.NotHovered:
             if self._kup_abandoned:
-                self._run_callbacks(BindType.KeyUpAbandon)
+                self._notify(Bind.KeyUpAbandon)
                 self._kup_abandoned = False
             else:
-                self._run_callbacks(BindType.Unhover)
+                self._notify(Bind.Unhover)
 
-        self._run_callbacks(BindType.AfterStateChange, value)
+        self._notify(Bind.AfterStateChange, value)
 
     def __getattribute__(self, name):
         cdef PyObject* param
@@ -349,3 +363,17 @@ cdef class NevuCobject:
 
         if PyObject_GenericSetAttr(self, name, value) < 0:
             raise
+
+    def _connect_to(self, NevuCobject parent, Context ctx = None):
+        self._parent = parent
+        self._context = ctx if ctx is not None else self._context
+
+    def _connect(self, NevuCobject child):
+        child._connect_to(self, self._context)
+
+    def _connect_to_ctx(self, Context ctx):
+        self._context = ctx
+
+    def _disconnect(self):
+        self._parent = None
+        self._context = None

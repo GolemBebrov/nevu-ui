@@ -1,4 +1,4 @@
-# distutils: language = c++
+# distutils: language = c
 # cython: language_level=3
 # cython: boundscheck=False
 # cython: wraparound=False
@@ -8,24 +8,26 @@
 
 from nevu_ui.cython.vector2.vector2 cimport Vector2
 from nevu_ui.cython.surface.surface cimport _NvSurfBase
-from libcpp.vector cimport vector
 from nevu_ui.cython.param.param cimport Param
 from nevu_ui.cython.rect.rect cimport Rect
 from nevu_ui.cython.cache.cache cimport Cache
 from nevu_ui.cython.z_system.z_system cimport ZRequest
 from libc.stdint cimport uint8_t
+from nevu_ui.cython.context.context cimport Context
 
 cdef class NevuCobject:
     cdef public bint _sended_z_link, _dragging, _is_kup, _kup_abandoned, _force_state_set_continue, _visible, _active, _changed, _first_update, _wait_mode, _dead, booted, _inner_active
     cdef public Vector2 coordinates, absolute_coordinates, size, _resize_ratio,
     cdef public object _style, hover_state
-    cdef public object _system_callbacks # type: Callbacks
+    cdef public object _system_callbacks
     cdef public list params, _blacklisted_params, _next_frame_functions
     cdef public unsigned short node_type #1 - layout, 0 - widget
     cdef public dict _params_map, _param_links
     cdef public Cache cache
     cdef public long long _update_stamp
     cdef public _NvSurfBase surface
+    cdef public Context _context
+    cdef public NevuCobject _parent
     cdef uint8_t _custom_flags
     cdef public ZRequest _z_request
     cpdef void _set_node_type(self, short node_type)
