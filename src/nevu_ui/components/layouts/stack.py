@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 import copy
-from typing import Unpack
+from typing import Unpack, overload
 
-from nevu_ui.components._typehints import _StackKwargs
 from nevu_ui.components.layouts import BaseLayout
-from nevu_ui.components.layouts.menu import Menu
+from nevu_ui.components._typehints import (
+    StackKwargs,
+    StackKwargsLong,
+    StackKwargsShort,
+    _TypedStack
+)
 from nevu_ui.components.nevuobject import NevuObject
 from nevu_ui.components.widgets import Widget
-from nevu_ui.core import Annotations
-from nevu_ui.core.enums import Align, CacheType, CustomFunctions, Orientation
+from nevu_ui.core.annotations import StyleLike
+from nevu_ui.core.enums import Align, Bind, CacheType, CustomFunctions, Orientation
 from nevu_ui.core.error_formats import format_nvtype_nvobject_error
 from nevu_ui.core.size import _SizeRule
 from nevu_ui.core.size.rules import _all_fillx
@@ -23,21 +27,60 @@ from nevu_ui.cython.vector2 import Vector2
 _still_offset = Vector2()
 
 # Nnna nanachi approved!
-class Stack(BaseLayout):
+class Stack(BaseLayout, _TypedStack):
     _supports_global_size = False
     type content_type = list[tuple[Align, NevuObject] | NevuObject]
-
-    spacing: float
-    basic_alignment: Align
-    orientation: Orientation
-
+    @overload
     def __init__(
         self,
         content: content_type | None = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_StackKwargs],
+        style: StyleLike = None,
+        **params: Unpack[StackKwargsLong],
+    ): ...
+    @overload
+    def __init__(
+        self,
+        content: content_type | None = None,
+        style: StyleLike = None,
+        **params: Unpack[StackKwargsShort],
+    ): ...
+    def __init__(
+        self,
+        content: content_type | None = None,
+        style: StyleLike = None,
+        **params: Unpack[StackKwargs],
     ):
         super().__init__(content = content, size = Vector2(), style = style, **params)
+
+    def _init_lists(self):
+        super()._init_lists()
+        self.widgets_alignment = []
+        self._visible_items = []
+        self._hidden_items = []
+
+    def _add_params(self):
+        super()._add_params()
+        self._param_meta_require(Align, Orientation)
+        self._add_param("spacing", int | float, 10)
+        self._add_param("basic_alignment", Align, Align.CENTER)
+        self._add_param("orientation", Orientation, Orientation.Row)
+
+    def _init_booleans(self):
+        super()._init_booleans()
+        self._add_custom_flags(
+            CustomFunctions.draw_main
+        )
+
+    def _system_callback_binds(self):
+        super()._system_callback_binds()
+        self._system_callbacks.bind(Bind.ItemAdd, _stack_on_item_add)
+        self._system_callbacks.bind(Bind.ItemKill, _stack_on_item_kill)
+
+    def _parse_fillx(self, fill_rule: _SizeRule, fill_type: type[_SizeRule], pos: int) -> float | None:
+        if fill_rule in _all_fillx:
+            raise ValueError(
+                f"Handling for SizeRule '{fill_type.__name__}' is not supported in {type(self).__name__}"
+            )
 
     def add_items(self, content: content_type | None):
         if not content: return
@@ -54,30 +97,6 @@ class Stack(BaseLayout):
             )
             self.add_item(item, align)
 
-    def _init_lists(self):
-        super()._init_lists()
-        self.widgets_alignment = []
-        self._visible_items = []
-        self._hidden_items = []
-
-    def _add_params(self):
-        super()._add_params()
-        self._add_param("spacing", int | float, 10)
-        self._add_param("basic_alignment", Align, Align.CENTER)
-        self._add_param("orientation", Orientation, Orientation.Row)
-
-    def _init_booleans(self):
-        super()._init_booleans()
-        self._add_custom_flags(
-            CustomFunctions.draw_main
-        )
-
-    def _parse_fillx(self, fill_rule: _SizeRule, fill_type: type[_SizeRule], pos: int) -> float | None:
-        if fill_rule in _all_fillx:
-            raise ValueError(
-                f"Handling for SizeRule '{fill_type.__name__}' is not supported in {type(self).__name__}"
-            )
-
     def add_item(self, item: NevuObject, alignment: Align = Align.CENTER):
         self.widgets_alignment.append(alignment)
         try:
@@ -88,13 +107,6 @@ class Stack(BaseLayout):
         self.cached_coordinates = None
         return item
 
-    def _on_item_kill(self, item: NevuObject) -> None:
-        super()._on_item_kill(item)
-        if item in self.items:
-            idx = self.items.index(item)
-            if idx < len(self.widgets_alignment):
-                self.widgets_alignment.pop(idx)
-
     def insert_item(self, item: NevuObject, id: int = -1):
         try:
             n = len(self.items)
@@ -104,29 +116,11 @@ class Stack(BaseLayout):
             self.items.insert(idx, item)
             self.widgets_alignment.insert(idx, Align.CENTER)
             self._recalculate_size()
-            if self._parent_layout:
-                self._parent_layout._on_item_add(item)
         except Exception as e:
             raise RuntimeError(f"Cannot insert item in {self.__class__.__name__} with {self.get_param('id')}") from e
 
-    def _connect_to_layout(self, layout: BaseLayout):
-        super()._connect_to_layout(layout)
-        self._recalculate_item_coordinates()
-
-    def _connect_to_menu(self, menu: Menu):
-        super()._connect_to_menu(menu)
-        self._recalculate_item_coordinates()
-
-    def _on_item_add(self, item: NevuObject):
-        self.cached_coordinates = None
-        if self._parent_layout:
-            self._parent_layout.cached_coordinates = None
-        self._recalculate_size()
-        if self._parent_layout:
-            self._parent_layout._on_item_add(item)
-
     def _update_main(self):
-        if not self.items or not self.cached_coordinates or not self.first_parent_menu:
+        if not self.items or not self.cached_coordinates or not self._context.menu:
             return
 
         need_rebuild = False
@@ -146,7 +140,7 @@ class Stack(BaseLayout):
         update_items(
             self.items,
             self.cached_coordinates,
-            self.first_parent_menu.absolute_coordinates,
+            self._context.menu.absolute_coordinates,
             _still_offset,
             self,
             False,
@@ -159,8 +153,8 @@ class Stack(BaseLayout):
         super()._regenerate_coordinates()
         old_size = self.size.copy() if hasattr(self, "size") else None
         self._recalculate_size()
-        if old_size is not None and (old_size.x != self.size.x or old_size.y != self.size.y) and self._parent_layout:
-            self._parent_layout.cached_coordinates = None
+        if old_size is not None and (old_size.x != self.size.x or old_size.y != self.size.y) and self._parent:
+            self._parent.cached_coordinates = None
         self._recalculate_item_coordinates()
 
     def _create_clone(self):
@@ -181,7 +175,7 @@ class Stack(BaseLayout):
         if not items or not self._visible_items:
             size[0] = 0
             size[1] = 0
-            self.cache.clear_selected(whitelist=[CacheType.RelSize])
+            self.cache.clear_single(CacheType.CurrentSize)
             return
 
         if any(not item.booted for item in items): return
@@ -191,12 +185,14 @@ class Stack(BaseLayout):
 
         size[main_axis] = sum(item.size[main_axis] for item in self._visible_items) + len(self._visible_items) * self.spacing
         size[cross_axis] = max(item.size[cross_axis] for item in self._visible_items)
-        self.cache.clear_selected(whitelist=[CacheType.RelSize])
+        self.cache.clear_single(CacheType.CurrentSize)
         if self.bg_widget and self.bg_widget.booted:
             self.bg_widget.size = self.size.xy
             self.bg_widget._regen_surface()
             self.bg_widget._changed = True
             self.bg_widget.clear_all()
+        if self._parent:
+            self._parent._notify(Bind.ItemSizeChange, self)
 
     def _get_align_offset(self, item: NevuObject, alignment: Align) -> float:
         cross_axis = self.orientation.cross_axis
@@ -215,10 +211,8 @@ class Stack(BaseLayout):
     def _boot_up(self):
         super()._boot_up()
         self._recalculate_size()
-        if self._parent_layout:
-            self._parent_layout.cached_coordinates = None
-            if hasattr(self._parent_layout, "_regenerate_coordinates") and self._parent_layout.booted:
-                self._parent_layout._regenerate_coordinates()
+        if self._parent:
+            self._parent._notify(Bind.ItemSizeChange, self)
 
     def _recalculate_item_coordinates(self):
         if not self.booted: return
@@ -263,3 +257,15 @@ class HStack(Stack):
         super()._add_params()
         self._change_param_default("orientation", Orientation.Row)
         self._block_param("orientation")
+
+# NOT CLASS FUNCTIONS
+def _stack_on_item_add(self: Stack, item):
+    self._recalculate_size()
+    if self._parent:
+        self._parent._notify(Bind.ItemSizeChange, self)
+
+def _stack_on_item_kill(self: Stack, item):
+    if item in self.items:
+        idx = self.items.index(item)
+        if idx < len(self.widgets_alignment):
+            self.widgets_alignment.pop(idx)

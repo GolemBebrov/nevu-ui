@@ -1,18 +1,24 @@
 from __future__ import annotations
 
 import weakref
-from typing import Any, TypeGuard, Unpack
+from typing import Any, TypeGuard, Unpack, overload
 
-from nevu_ui.components._typehints import _AlignTemplate, _ScrollableKwargs
+from nevu_ui.components._templates import _AlignTemplate
+from nevu_ui.components._typehints import (
+    ScrollKwargs,
+    ScrollKwargsLong,
+    ScrollKwargsShort,
+    _TypedScroll
+)
 from nevu_ui.components.layouts import BaseLayout
 from nevu_ui.components.nevuobject import NevuObject
 from nevu_ui.components.widgets import Widget
-from nevu_ui.core import Annotations
+from nevu_ui.core.annotations import SizeLike, StyleLike
 from nevu_ui.core.error_formats import format_nvtype_nvobject_error
 from nevu_ui.core.enums import (
     Align,
     AnimType,
-    BindType,
+    Bind,
     CustomFunctions,
     HoverState,
     Orientation,
@@ -37,14 +43,12 @@ from nevu_ui.utils.keys import Keys
 class ScrollBar(Widget):
     def __init__(
         self,
-        size: Annotations.nevuobj_size,
+        size: SizeLike,
         style: Style,
         orientation: Orientation,
-        master: Scroll,
         **params,
     ):
         super().__init__(size, style, **params)
-        self.master: Scroll = master
         self.orientation = orientation
         self._add_custom_flags(CustomFunctions.update_main)
 
@@ -52,7 +56,6 @@ class ScrollBar(Widget):
         super()._add_params()
         self._change_param_default("clickable", True)
         self._change_param_default("hoverable", True)
-        self._change_param_default("subtheme_role", SubThemeRole.Tertiary)
 
     def _init_numerical(self):
         super()._init_numerical()
@@ -72,9 +75,9 @@ class ScrollBar(Widget):
 
     def _system_callback_binds(self):
         super()._system_callback_binds()
-        self._system_callbacks.bind(BindType.Click, _scrollbar_on_click)
-        self._system_callbacks.bind(BindType.KeyUp, _scrollbar_on_keyup)
-        self._system_callbacks.bind(BindType.KeyUpAbandon, _scrollbar_on_keyup_abandon)
+        self._system_callbacks.bind(Bind.Click, _scrollbar_on_click)
+        self._system_callbacks.bind(Bind.KeyUp, _scrollbar_on_keyup)
+        self._system_callbacks.bind(Bind.KeyUpAbandon, _scrollbar_on_keyup_abandon)
 
     @property
     def percentage(self) -> float:
@@ -114,28 +117,35 @@ class ScrollBar(Widget):
         self.scrolling = False
 
 
-class Scroll(BaseLayout):
-    _handles_scroll = True
-    key_power: float | int
-    scroll_power: float | int
-    append_key: Any
-    descend_key: Any
-    scrollbar_relative_size: Vector2
+class Scroll(BaseLayout, _TypedScroll):
     content_type = list[tuple[Align, NevuObject] | NevuObject]
-    basic_alignment: Align
-    orientation: Orientation
-
+    @overload
     def __init__(
         self,
         content: content_type | None = None,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_ScrollableKwargs],
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[ScrollKwargsLong],
+    ): ...
+    @overload
+    def __init__(
+        self,
+        content: content_type | None = None,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[ScrollKwargsShort],
+    ): ...
+    def __init__(
+        self,
+        content: content_type | None = None,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[ScrollKwargs],
     ):
         super().__init__(content, size, style, **params)
 
     def _create_template(  # type: ignore
-        self, size: Annotations.nevuobj_size, content: content_type | None,
+        self, size: SizeLike, content: content_type | None,
     ):
         return _AlignTemplate(size, content)  # type: ignore
 
@@ -165,6 +175,7 @@ class Scroll(BaseLayout):
 
     def _add_params(self):
         super()._add_params()
+        self._param_meta_require(Align, Vector2, Orientation)
         self._add_param("key_power", int | float, 5)
         self._add_param("scroll_power", int | float, 5)
         self._add_param("inverted_scrolling", bool, False)
@@ -177,7 +188,9 @@ class Scroll(BaseLayout):
 
     def _system_callback_binds(self):
         super()._system_callback_binds()
-        self._system_callbacks.bind(BindType.Scroll, _scrollable_on_scroll)
+        self._system_callbacks.bind(Bind.Scroll, _scroll_on_scroll)
+        self._system_callbacks.bind(Bind.ItemKill, _scroll_on_item_kill, add_to_end=False)
+        self._system_callbacks.bind(Bind.ItemAdd, _scroll_on_item_add)
 
     def _lazy_init(self, content: content_type | None = None, size: Vector2 | list | None = None):  # type: ignore
         super()._lazy_init(size, content)  # type: ignore
@@ -200,7 +213,6 @@ class Scroll(BaseLayout):
 
     def _init_scroll_bar(self):
         self.scroll_bar = self._create_scroll_bar()
-        self.scroll_bar._parent_layout = self
         self._boot_scrollbar(self.scroll_bar)
 
     def _boot_up(self):
@@ -220,7 +232,7 @@ class Scroll(BaseLayout):
         rect2 = self.get_rect()
         return rect1.collide_rect(rect2)
 
-    def _rl_predraw_widgets(self):
+    def _raylib_predraw(self):
         need_recollide = (
             self.absolute_coordinates.x != self._last_known_abs_coords.x
             or self.absolute_coordinates.y != self._last_known_abs_coords.y
@@ -251,8 +263,8 @@ class Scroll(BaseLayout):
         assert self.scroll_bar
         scroll_bar = self.scroll_bar
 
-        if self.first_parent_menu and self.first_parent_menu._window:
-            win_size = self.first_parent_menu._window.size
+        if self._context.menu and self._context.menu._window:
+            win_size = self._context.menu._window.size
             if (
                 win_size.x != self._last_window_size.x
                 or win_size.y != self._last_window_size.y
@@ -281,10 +293,10 @@ class Scroll(BaseLayout):
             update_items(
                 self.items,
                 self.cached_coordinates or [],
-                self.first_parent_menu.absolute_coordinates,
+                self._context.menu.absolute_coordinates,
                 self._offset,
                 self,
-                False,
+                True,
             )
             self.collided_items = scrollable_recollide_items(self, self.items)
             if self.actual_max_main > 0:
@@ -340,7 +352,7 @@ class Scroll(BaseLayout):
         update_items(
             items,
             self.cached_coordinates or [],
-            self.first_parent_menu.absolute_coordinates,
+            self._context.menu.absolute_coordinates,
             self._offset,
             self,
             False
@@ -371,8 +383,8 @@ class Scroll(BaseLayout):
             self._scroll_needs_update = True
 
     def _update_scroll_bar(self):
-        if not self.first_parent_menu: return
-        assert self.first_parent_menu._window
+        if not self._context or not self._context.menu: return
+        assert self._context.menu._window
         main_axis = self.orientation.axis
         cross_axis = self.orientation.cross_axis
 
@@ -397,20 +409,15 @@ class Scroll(BaseLayout):
         self._regenerate_coordinates()
         self.scroll_bar.scrolling = False
         self._update_offset()
-        assert self.first_parent_menu
+        assert self._context.menu
         update_items(
             self.items,
             self.cached_coordinates or [],
-            self.first_parent_menu.absolute_coordinates,
+            self._context.menu.absolute_coordinates,
             self._offset,
             self,
             False
         )
-
-    def _on_item_add(self, item: NevuObject):
-        self.cached_coordinates = None
-        if self.booted is False: return
-        self._update_scroll_bar()
 
     def turn_off(self, *, recursive=True):
         super().turn_off(recursive=recursive)
@@ -430,15 +437,6 @@ class Scroll(BaseLayout):
         except Exception:
             self.widgets_alignment.pop()
             raise
-
-    def _on_item_kill(self, item: NevuObject) -> None:
-        super()._on_item_kill(item)
-        if item in self.items:
-            idx = self.items.index(item)
-            if idx < len(self.widgets_alignment):
-                self.widgets_alignment.pop(idx)
-        if item in self.collided_items:
-            self.collided_items.remove(item)
 
     def clear(self):
         for item in list(self.items):
@@ -472,7 +470,14 @@ class Scroll(BaseLayout):
         else:
             percentage = self.scrollbar_relative_size
         size = self.size / 100 * percentage
-        return ScrollBar(size, self.style(), self.orientation, weakref.ref(self))
+        bar = ScrollBar(size, self.style(), self.orientation)
+        self._connect(bar)
+        return bar
+
+    def _connect_to_ctx(self, ctx):
+        super()._connect_to_ctx(ctx)
+        if self.scroll_bar:
+            self.scroll_bar._connect_to_ctx(ctx)
 
     def _kill_base(self):
         super()._kill_base()
@@ -520,6 +525,9 @@ class Scroll(BaseLayout):
             0, (total_height - visible_height) / main_ratio
         )
 
+    def _scroll_pass_condition(self):
+        return False
+
 class VScroll(Scroll):
     def _add_params(self):
         super()._add_params()
@@ -551,7 +559,7 @@ def _scrollbar_on_keyup(self: ScrollBar):
 def _scrollbar_on_keyup_abandon(self: ScrollBar):
     self.scrolling = False
 
-def _scrollable_on_scroll(self: Scroll, side: bool):
+def _scroll_on_scroll(self: Scroll, side: bool):
     direction = 1 if side else -1
     if self.inverted_scrolling:
         direction *= -1
@@ -563,8 +571,20 @@ def _scrollable_on_scroll(self: Scroll, side: bool):
     self.scroll_bar._percentage = max(0, min(100, self.scroll_bar._percentage))
 
     if self.scroll_bar._percentage == old_percentage:
-        if self._parent_layout is not None:
-            self._parent_layout._run_callbacks(BindType.Scroll, side)
+        if self._parent is not None:
+            self._parent._notify(Bind.Scroll, side)
         return
 
     self._scroll_needs_update = True
+
+def _scroll_on_item_kill(self: Scroll, item):
+    self.mark_dirty()
+    if item in self.items:
+        idx = self.items.index(item)
+        if idx < len(self.widgets_alignment):
+            self.widgets_alignment.pop(idx)
+    if item in self.collided_items:
+        self.collided_items.remove(item)
+
+def _scroll_on_item_add(self: Scroll, item):
+    if self.booted: self._update_scroll_bar()
