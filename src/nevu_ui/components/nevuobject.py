@@ -1,25 +1,34 @@
+from __future__ import annotations
+
 import copy
 import difflib
 import weakref
 from collections.abc import Callable
 from typing import Any, Unpack, overload
 
+from nevu_ui.core.annotations import RGBLike, SizeLike, StyleLike
 from nevu_ui.core.classes import FlexConfig
-from nevu_ui.cython.rect.rect import Rect
+from nevu_ui.cython.context.context import Context
 from nevu_ui.presentation import color
 from nevu_ui.rendering.canvas import Canvas
 
 #Киширика киширису наносит ответный удар.
-from nevu_ui.components._typehints import KwargsLibrary, nevu_object_defaults, _NevuObjectTemplate
-
-from nevu_ui.core import Annotations
+#from nevu_ui.components._typehints import KwargsLibrary, nevu_object_defaults, _NevuObjectTemplate
+from nevu_ui.components._templates import _NevuObjectTemplate
+from nevu_ui.components._defaults import defaults
 from nevu_ui.core.error_formats import format_param_engine_error, format_nvtype_nvobject_error
 from nevu_ui.cython.callbacks.callbacks import Callbacks
 from nevu_ui.core.enums import (
-    BindType,
+    Bind,
     CacheType,
     HoverState,
     ParamLayer,
+)
+from nevu_ui.components._typehints import (
+    NevuObjectKwargs,
+    NevuObjectKwargsLong,
+    NevuObjectKwargsShort,
+    _TypedNevuObject
 )
 from nevu_ui.core.size.rules import Auto, Px
 from nevu_ui.core.size import _SizeRule
@@ -27,7 +36,7 @@ from nevu_ui.core.state import nevu_state
 from nevu_ui.cython import NevuCobject, Vector2, ZRequest
 from nevu_ui.components.tooltip import Tooltip
 from nevu_ui.presentation.animations import AnimationManager
-from nevu_ui.presentation.theme import SubThemeRole
+from nevu_ui.presentation.theme import PairColorRole, SubThemeRole
 from nevu_ui.presentation.style import Style
 from nevu_ui.rendering.base_renderer import BaseRenderer
 from nevu_ui.rendering.pygame.renderer import PygameRenderer
@@ -46,75 +55,41 @@ def del_obj(self):
     global_counter -= 1
 #    print(self, "deleted, counter:", global_counter)
 
-class NevuObject(NevuCobject):
-    _supports_tuple_borderradius = True
-    # === Params ===
-    id: str | None
-    floating: bool
-    single_instance: bool
-    z: int
-    subtheme_role: SubThemeRole
-    animation_manager: AnimationManager
-    tooltip: Tooltip
-    callbacks: Callbacks
-    canvas: Canvas | None
-    bg_variant: bool
-    _system_callbacks: Callbacks # type: ignore
-    start_pos: Vector2
-    # ==============
-
+class NevuObject(NevuCobject, _TypedNevuObject):
     renderer: BaseRenderer
-
-    # INIT STRUCTURE: ====================
-    #    __init__ >
-    #        preinit >
-    #            flags
-    #            test_flags
-    #            constants l1
-    #        basic_variables >
-    #            booleans/dependent flags
-    #            numerical
-    #            lists/vectors
-    #            constants l2
-    #        complicated_variables >
-    #            style
-    #            objects
-    #            constants l3
-    #    _lazy_init >
-    #        size/master dependent code
-    # ======================================
-
+    _style: Style
+    _system_callbacks: Callbacks # type: ignore
     _supports_global_size = True
 
     @overload
     def __init__(
         self,
-        size: Annotations.nevuobj_size,
-        style: Annotations.nevuobj_style,
-        **params: Unpack[KwargsLibrary.NevuObjectShort],
+        size: SizeLike,
+        style: StyleLike,
+        **params: Unpack[NevuObjectKwargsShort],
     ): ...
     @overload
     def __init__(
         self,
-        size: Annotations.nevuobj_size,
-        style: Annotations.nevuobj_style,
-        **params: Unpack[KwargsLibrary.NevuObjectLong],
+        size: SizeLike,
+        style: StyleLike,
+        **params: Unpack[NevuObjectKwargsLong],
     ): ...
     def __init__(
         self,
-        size: Annotations.nevuobj_size,
-        style: Annotations.nevuobj_style,
-        **params: Unpack[KwargsLibrary.NevuObjectAll],
+        size: SizeLike,
+        style: StyleLike,
+        **params: Unpack[NevuObjectKwargs],
     ):
         self.kwargs = params.copy()
         if self._supports_global_size:
-            _size = size or nevu_object_defaults.library.get("size")
+            _size = size or defaults.library.get("size")
         else:
             _size = size
         if _size is None:
             raise ValueError(format_param_engine_error("size is None and no global size set", self))
         self._template = _NevuObjectTemplate(_size)
-        style = style or nevu_object_defaults.library.get("style") or Style()
+        style = style or defaults.library.get("style") or Style()
         self._first_update_functions = []
 
         # === Pre Init ===
@@ -158,25 +133,30 @@ class NevuObject(NevuCobject):
             weakref.finalize(self, del_obj, self.__class__.__name__)
 
     # === ParamEngine functions ===
-    # INFO: ParamEngine Version V4.3C
+    # INFO: ParamEngine Version V5M
+    def _param_meta_require(self, *types: type):
+        ... #ONLY FOR GENERATOR
 
     def _add_param(
         self,
         name: str,
-        supported_classes: tuple | Any,
+        supported_types: tuple | Any,
         default: Any,
         getter: Callable | None = None,
         setter: Callable | None = None,
         layer=1,
+        *,
+        attr_type: Any = None,
+        length: int = 0,
     ):
         if name.startswith("_"):
-            raise ValueError(f"Param {name} cannot be private.")
+            raise ValueError(f"Param {name} in {self.__class__.__name__} cannot be private.")
         super()._add_param(
             name,
-            supported_classes,
+            supported_types,
             default,
-            self._ensure_func_safety(getter),
-            self._ensure_func_safety(setter),
+            self._ensure_func_weak(getter),
+            self._ensure_func_weak(setter),
             layer,
         )
 
@@ -204,12 +184,12 @@ class NevuObject(NevuCobject):
         self._blacklisted_params.append(name)
 
     def _add_params(self):
+        self._param_meta_require(Tooltip, Canvas, FlexConfig, Vector2, AnimationManager, Callbacks, SizeLike, StyleLike)
         self._add_param("id", str | type(None), None)
-        self._add_param("single_instance", bool, False)
-        self._add_param("z", int, 0, setter=self._z_setter)
-        self._add_param_link("depth", "z")
+        self._add_param("single_instance", bool, True)
+        self._add_param("z", int, 0, setter=self._z_setter, length=-1)
+        self._add_param_link("depth", "z", length=1)
         self._add_param("canvas", Canvas | None, None, setter = self._canvas_setter, layer = ParamLayer.Lazy)
-        self._add_param("bg_variant", bool, False)
         self._add_param(
             "tooltip",
             Tooltip | type(None),
@@ -218,48 +198,41 @@ class NevuObject(NevuCobject):
             setter=self._tooltip_setter,
         )
         self._add_param("flex_config", FlexConfig | type(None), None)
-        self._add_param("start_pos", Vector2 | tuple | list | type(None), Vector2(0, 0))
-        self._add_param(
-            "subtheme_role",
-            SubThemeRole,
-            SubThemeRole.Tertiary,
-            setter=self._subtheme_role_setter,
-            layer=ParamLayer.Basic,
-        )
+        self._add_param("start_pos", Vector2 | tuple | list | type(None), Vector2(0, 0), setter=self._start_pos_setter, attr_type = Vector2)
         self._add_param(
             "animation_manager",
             AnimationManager | type(None),
             None,
-            layer=ParamLayer.Top,
+            layer=ParamLayer.Top, length=1, attr_type=AnimationManager,
         )
-        self._add_param_link("anim_manager", "animation_manager")
-        self._add_param("callbacks", Callbacks | dict, Callbacks(), layer=ParamLayer.Basic, setter=self._callback_setter)
+        self._add_param_link("anim_manager", "animation_manager", length=-1)
+        self._add_param("callbacks", Callbacks | dict, Callbacks(), layer=ParamLayer.Basic, setter=self._callback_setter, attr_type=Callbacks)
 
-    def _add_param_link(self, link_name: str, name: str):
+    def _add_param_link(self, link_name: str, name: str, *, length: int = 0):
         self._param_links[link_name] = name
 
-    def _preinit_params(self, layer):
+    def _preinit_params(self, layer: int):
         for param in self.params:
             if param.layer != layer:
                 continue
             if param.name in self.kwargs:
                 continue
-            val = nevu_object_defaults.library.get(param.name)
+            val = defaults.library.get(param.name)
             param.value = val if val is not None else param.default
 
-    def _apply_params(self, current_layer, **kwargs):
-        constant_name = None
+    def _apply_params(self, current_layer: int, **kwargs):
+        param_name = None
         needed_types = None
         processed = set()
         for name, value in kwargs.items():
             name = name.lower()
-            constant_name, needed_types, layer = self._extract_param_data(name)
+            param_name, needed_types, layer = self._extract_param_data(name)
             if current_layer != layer:
                 continue
-            if constant_name in processed:
-                raise ValueError(format_param_engine_error(f"Param {name}({constant_name}) is already set.", self))
-            self._process_param(name, constant_name, needed_types, value)
-            processed.add(constant_name)
+            if param_name in processed:
+                raise ValueError(format_param_engine_error(f"Param {name}({param_name}) is already set.", self))
+            self._process_param(name, param_name, needed_types, value)
+            processed.add(param_name)
 
     def _extract_param_data(self, name):
         if name in self._get_param_names():
@@ -307,14 +280,18 @@ class NevuObject(NevuCobject):
         param.set(value)
 
     # === Initialization ===
-
     def _system_callback_binds(self):
-        self._system_callbacks.bind(BindType.BeforeCopy, _nevuobject_after_copy)
-        self._system_callbacks.bind(BindType.Unhover, _nevuobject_on_unhover)
-        self._system_callbacks.bind(BindType.Hover, _nevuobject_on_hover)
-        self._system_callbacks.bind(BindType.Scroll, _nevuobject_on_scroll)
+        self._system_callbacks.bind(Bind.BeforeCopy, _nevuobject_after_copy)
+        self._system_callbacks.bind(Bind.Unhover, _nevuobject_on_unhover)
+        self._system_callbacks.bind(Bind.Hover, _nevuobject_on_hover)
+        self._system_callbacks.bind(Bind.Scroll, _nevuobject_on_scroll)
 
     def _boot_up(self): ...
+
+    def _start_pos_setter(self, value: tuple | list | Vector2 | None):
+        if value is None:
+            return
+        return Vector2(value)
 
     def _callback_setter(self, value: Callbacks | dict):
         if isinstance(value, dict):
@@ -354,7 +331,6 @@ class NevuObject(NevuCobject):
             self.style = style
 
     def _init_objects(self):
-        self._parent_layout = None
         self._auto_sized_padding = None
         self._hover_state: HoverState = HoverState.NotHovered
         if self.animation_manager is not None:
@@ -362,8 +338,7 @@ class NevuObject(NevuCobject):
         else:
             self.animation_manager = AnimationManager(warn=False)
         self._z_request: ZRequest | None = None
-        if not self.kwargs.get("subtheme_role") and self.style.subtheme_role:
-            self.subtheme_role = self.style.subtheme_role
+        self._default_subtheme_role = SubThemeRole.Primary
 
     def _init_booleans(self):
         self._start_pos_relative_placed = isinstance(self.start_pos, list | tuple) and len(self.start_pos) == 2 \
@@ -389,15 +364,14 @@ class NevuObject(NevuCobject):
         self._init_param_layer(ParamLayer.Lazy, **self.kwargs)
 
     def _lazy_init(self, size):
-        if not nevu_state.window: raise ValueError("Window not initialized.")  # noqa: E701
-        if nevu_state.window.renderer_type.raylib:
+        context = self._forced_context
+        if not context.window: raise ValueError("Window not initialized.")  # noqa: E701
+        if context.backend.raylib:
             self.renderer = RaylibRenderer()
-        else:
+        elif context.backend.pygame_like:
             self.renderer = PygameRenderer()
         self.size = size if isinstance(size, Vector2) else Vector2(size)
         self.original_size = self.size.copy()
-        #if self.size[0] <= 0 or self.size[1] <= 0:
-        #    raise ValueError(f"Size in {self.__class__.__name__} MUST be greater than zero, but got {size}.")
         self._system_callback_binds()
         self.set_coordinates(self.start_pos)
 
@@ -424,26 +398,41 @@ class NevuObject(NevuCobject):
                 self._wait_mode = True
         return number
     # === Utils ===
+    def _scroll_pass_condition(self) -> bool:
+        return True
+
+    @property
+    def _forced_context(self) -> Context:
+        context = self._context
+        if context and context.window and context.menu:
+            return context
+        raise RuntimeError("Cannot force get full context")
+
+    @property
+    def subtheme_role(self) -> SubThemeRole:
+        return self.style.subtheme_role or self._default_subtheme_role
+
+    @property
+    def font_role(self) -> PairColorRole:
+        return self.style.font_role or PairColorRole.InverseSurface
 
     def _set_inner_active(self, value: bool):
         self._inner_active = value
         if value is False:
             self._clear_z_request()
             self._sended_z_link = False
-            nevu_state.window.mark_dirty()
+            context = self._context
+            if context and context.window:
+                context.window.mark_dirty()
 
     def _coordinates_setter(self, coordinates: Vector2) -> bool:
         return True
 
-    def _get_correct_color(self, current_color: Annotations.rgb_like_color, hover_state: HoverState, modify_amount: float = 0.2) -> Annotations.rgb_like_color:
-        if (
-            hover_state == HoverState.Clicked
-            and not self.invert_on_click
-            and self.clickable
-        ):
-            current_color = color.lighten(current_color, modify_amount)
+    def _get_correct_color(self, current_color: RGBLike, hover_state: HoverState, modify_amount: float = 0.2) -> RGBLike:
+        if hover_state == HoverState.Clicked and self.clickable:
+            return color.lighten(current_color, modify_amount)
         elif hover_state == HoverState.Hovered and self.hoverable:
-            current_color = color.darken(current_color, modify_amount)
+            return color.darken(current_color, modify_amount)
         return current_color
 
     @property
@@ -457,36 +446,30 @@ class NevuObject(NevuCobject):
         self._wait_mode = value
 
     def add_first_update_action(self, function: Callable):
-        self._first_update_functions.append(self._ensure_func_safety(function))
+        self._first_update_functions.append(self._ensure_func_weak(function))
 
     def add_next_frame_action(self, function):
-        self._next_frame_functions.append(self._ensure_func_safety(function))
+        self._next_frame_functions.append(self._ensure_func_weak(function))
 
     def get_font(self, override_size=None):
         return self.renderer.core.get_font(style=self.style, cache=self.cache, size=override_size, relative=True, relm=self.relm(1))
 
     @property
     def max_borderradius(self):
-        return min(self._no_borders_current_size.x, self._no_borders_current_size.y) / 2
+        return min(self._current_size_no_borders.x, self._current_size_no_borders.y) / 2
 
     @property
     def current_size(self) -> Vector2:
-        return self.cache.get_or_exec(CacheType.RelSize, self._update_size)
+        return self.cache.get_or_exec(CacheType.CurrentSize, self._update_size)
 
     @property
-    def _no_borders_current_size(self) -> Vector2:
+    def _current_size_no_borders(self) -> Vector2:
         bw = self.relm(self.style.border_width)
         return self.current_size - (Vector2.from_xy(bw, bw) * 2)
 
     @property
-    def _borders_of_current_size(self) -> Vector2:
-        return (self.current_size - self._no_borders_current_size) / 2
-
-    def _subtheme_role_setter(self, value: SubThemeRole):
-        self.cache.clear()
-        self._on_subtheme_role_change()
-        return value
-
+    def _current_borders_size(self) -> Vector2:
+        return (self.current_size - self._current_size_no_borders) / 2
     def _on_subtheme_role_change(self): ...
 
     @property
@@ -497,14 +480,15 @@ class NevuObject(NevuCobject):
 
     def _tooltip_setter(self, value: Tooltip | None):
         if value:
-            value.connect_to_master(self)
+            value = value.copy()
+            value._connect_to_master(self)
         return value
 
     def _z_setter(self, value):
         if value != self.z:
-            window = nevu_state.window
-            if window is not None:
-                window.mark_dirty()
+            context = self._context
+            if context and context.window:
+                context.window.mark_dirty()
         return value
 
     def _canvas_setter(self, value: Canvas | None):
@@ -527,8 +511,11 @@ class NevuObject(NevuCobject):
         self.visible = True
         self.active = True
 
-    def show(self): self.visible = True
-    def hide(self): self.visible = False
+    def show(self, *, recursive=True):
+        self.visible = True
+
+    def hide(self, *, recursive=True):
+        self.visible = False
 
     @property
     def visible(self):
@@ -541,13 +528,17 @@ class NevuObject(NevuCobject):
         if not value:
             self._clear_z_request()
             self._sended_z_link = False
-        if nevu_state.window is not None:
-            nevu_state.window.mark_dirty()
+        context = self._context
+        if context is not None and context.window:
+            context.window.mark_dirty()
 
     def _on_visible_set(self): ...
 
-    def activate(self): self.active = True
-    def disactivate(self): self.active = False
+    def activate(self, *, recursive=True):
+        self.active = True
+
+    def disactivate(self, *, recursive=True):
+        self.active = False
 
     @property
     def active(self):
@@ -556,21 +547,21 @@ class NevuObject(NevuCobject):
     @active.setter
     def active(self, value: bool):
         self._active = value
-        window = nevu_state.window
         if not value:
             self._clear_z_request()
             self._sended_z_link = False
-        if window is not None:
-            window.mark_dirty()
+        context = self._context
+        if context is not None and context.window:
+            context.window.mark_dirty()
 
     def _resize(self, resize_ratio: Vector2):
         self._resize_content(resize_ratio)
-        self._run_callbacks(BindType.Resize, resize_ratio)
+        self._notify(Bind.Resize, resize_ratio)
 
     def _resize_content(self, resize_ratio: Vector2):
         self._changed = True
         self._resize_ratio = resize_ratio
-        self.cache.clear_selected(whitelist=[CacheType.RelSize])
+        self.cache.clear_single(CacheType.CurrentSize)
         if self.canvas:
             self.canvas.resolve(self)
         if self.tooltip:
@@ -583,11 +574,13 @@ class NevuObject(NevuCobject):
     @style.setter
     def style(self, style: Style):
         self._changed = True
-        self._run_callbacks(BindType.BeforeStyleChange)
+        self._notify(Bind.BeforeStyleChange)
         self._style = copy.copy(style)
-        self._run_callbacks(BindType.StyleChange)
+        self._notify(Bind.StyleChange)
 
-    def _draw_end(self): self._draw_canvas()
+    def _draw_end(self):
+        if self.node_type == 0:
+            self._draw_canvas()
 
     def _draw_canvas(self):
         if self.canvas and self.surface:
@@ -618,21 +611,19 @@ class NevuObject(NevuCobject):
 
     def clone(self):
         new_self = self._create_clone()
-        self._run_callbacks(BindType.BeforeCopy, new_self)
-        self._run_callbacks(BindType.Copy)
+        self._notify(Bind.BeforeCopy, new_self)
+        self._notify(Bind.Copy)
         return new_self
 
     def __deepcopy__(self, *args, **kwargs):
         return self.clone()
 
-        # === Kill functions ===
+    # === Kill functions ===
     def _clear_z_request(self):
         if self._hover_state != HoverState.NotHovered:
             self._unhover()
-        if hasattr(self, "_z_request") and self._z_request:
-            window = nevu_state.window
-            if window is not None and window.z_system is not None:
-                window.z_system.drop_request(self._z_request)
+        if self._z_request is not None:
+            self._forced_context.window.z_system.drop_request(self._z_request)
             self._z_request.on_click_func = None
             self._z_request.on_hover_func = None
             self._z_request.on_scroll_func = None
@@ -647,23 +638,24 @@ class NevuObject(NevuCobject):
         self._dead = True
         self.visible = False
         self.active = False
-        if self.get_param("is_active") is not None:
-            self.is_active = False
-        self._parent_layout = None
-
         self._clear_z_request()
-        if hasattr(self, "renderer"):
-            self.renderer = None # type: ignore
-        if self._sended_z_link and nevu_state.window:
-            nevu_state.window.z_system.mark_dirty()
+        if self._sended_z_link and self._context.window:
+            self._context.window.z_system.mark_dirty()
             self._z_request = None # type: ignore
+        self._disconnect()
 
-    def kill(self):
+    def kill(self, notify_parent: bool = True):
+        if self._dead: return
+        parent = self._parent
+        if parent and notify_parent:
+            parent._notify(Bind.BeforeItemKill, self)
+        self._notify(Bind.BeforeKill)
         self._kill_base()
-        self._kill_end()
+        self._notify(Bind.Kill)
+        if parent and notify_parent:
+            parent._notify(Bind.ItemKill, self)
 
-    def _kill_end(self): ...
-
+# NOT CLASS FUNCTIONS
 def _nevuobject_on_hover(self: NevuObject):
     nevu_state._hovered += 1
 
@@ -676,10 +668,8 @@ def _nevuobject_after_copy(self: NevuObject, clone: NevuObject) -> None:
     clone._dead = self._dead
 
 def _nevuobject_on_scroll(self: NevuObject, side: bool):
-    if getattr(self, "_handles_scroll", False):
+    if not self._scroll_pass_condition():
         return
-    if getattr(self, "multi_line", False) and getattr(self, "max_scroll_y", 0) > 0:
-        return
-    parent = getattr(self, "_parent_layout", None)
+    parent = self._parent
     if parent is not None:
-        parent._run_callbacks(BindType.Scroll, side)
+        parent._notify(Bind.Scroll, side)
