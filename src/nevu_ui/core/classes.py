@@ -1,11 +1,8 @@
 import contextlib
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import Iterator, TypeVar
 from .size import _SizeRule
-
-if TYPE_CHECKING:
-    from nevu_ui import Vector2
-from nevu_ui.core.annotations import Annotations
+from nevu_ui.core.annotations import SizeLike
 from nevu_ui.core.enums import Align, Backend
 
 
@@ -23,34 +20,6 @@ class ConfigType:
             Keyboard = ["keyboard"]
             Mouse = ["mouse"]
             Time = ["time"]
-
-
-class TooltipType:
-    @dataclass
-    class Small:
-        title: str = ""
-
-    @dataclass
-    class Medium:
-        title: str = ""
-        content: str = ""
-
-    @dataclass
-    class Large:
-        title: str = ""
-        content: str = ""
-
-    @dataclass
-    class Custom:
-        ratio: "Vector2"
-        title: str = ""
-
-    @dataclass
-    class BigCustom:
-        ratio: "Vector2"
-        title: str = ""
-        content: str = ""
-
 
 class DictAccessMixin:
     def __getitem__(self, key):
@@ -123,8 +92,8 @@ nevu_globals = {}
 # Namespace
 @dataclass
 class FlexConfig:
-    max_size: Annotations.nevuobj_size | None = None
-    min_size: Annotations.nevuobj_size | None = None
+    max_size: SizeLike | None = None
+    min_size: SizeLike | None = None
     grow: float = 0
     shrink: float = 0
     align_self: Align | None = None
@@ -161,3 +130,49 @@ class Elements:
 
         element_list.extend(Element(pair[0], pair[1]) for pair in final_list)
         return element_list
+
+StateType = TypeVar("StateType")
+
+class StateVariable[StateType]:
+    def __init__(self, static: StateType, hover: StateType, active: StateType):
+        self.static: StateType = static
+        self.hover: StateType = hover
+        self.active: StateType = active
+
+    def __getitem__(self, name: str | int) -> StateType:
+        if name in [0, "static"]:
+            return self.static
+        elif name in [1, "hover"]:
+            return self.hover
+        elif name in [2, "active"]:
+            return self.active
+        raise KeyError
+
+    def __setitem__(self, name: int | str, value: StateType):
+        if name == 0:
+            self.static = value
+        elif name == 1:
+            self.hover = value
+        elif name == 2:
+            self.active = value
+        elif name in {"static", "hover", "active"}:
+            setattr(self, name, value)
+        else:
+            raise KeyError
+
+    def __iter__(self) -> Iterator[StateType]:
+        yield self.static
+        yield self.hover
+        yield self.active
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, StateVariable):
+            return False
+        return (self.static, self.hover, self.active) == (
+            other.static,
+            other.hover,
+            other.active,
+        )
+
+    def __hash__(self) -> int:
+        return hash((self.static, self.hover, self.active))
