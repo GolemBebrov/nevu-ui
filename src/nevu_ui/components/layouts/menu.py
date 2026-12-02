@@ -1,49 +1,82 @@
 from __future__ import annotations
 
 from itertools import chain
-from typing import TYPE_CHECKING, Unpack
+from typing import TYPE_CHECKING, Any, Unpack, overload
 
 from nevu_ui.core.state import nevu_state
+from nevu_ui.cython.context.context import Context
 from nevu_ui.cython.logic.logic import draw_items, predraw_raylib_widgets
 from nevu_ui.cython.raylib.raylib import begin_blend_mode, end_blend_mode
 from nevu_ui.presentation import color
 
 if TYPE_CHECKING:
     from nevu_ui import NevuObject, Window
-from nevu_ui.components._typehints import _MenuKwargs
 from nevu_ui.components.layouts.base import BaseLayout
+from nevu_ui.components._typehints import (
+    MenuKwargs,
+    MenuKwargsLong,
+    MenuKwargsShort,
+    _TypedMenu
+)
 from nevu_ui.components.widgets.widget import Widget
-from nevu_ui.core.annotations import Annotations
-from nevu_ui.core.enums import Backend, BindType, ParamLayer
+from nevu_ui.core.annotations import SizeLike, StyleLike
+from nevu_ui.core.enums import Backend, Bind, ParamLayer
 from nevu_ui.core.size import _SizeRule
 from nevu_ui.core.size.rules import (
     CFill,
     CFillH,
     CFillW,
+    Cvh,
+    Cvw,
     Fill,
     FillH,
     FillW,
+    Px,
+    Vh,
+    Vw,
 )
 from nevu_ui.cython.vector2 import Vector2
 from nevu_ui.presentation.theme import PairColorRole
 
 class _MenuBgWidget(Widget):
     @property
-    def subtheme_content(self):
-        return self.style.get_pair_color(PairColorRole.Background, inverted = self.inverted)
+    def background_color(self):
+        return self.style.get_pair_color(PairColorRole.Background)
 
-class Menu(BaseLayout):
-    main_layout: BaseLayout | None
-    def __init__(self, window: Window, size: Annotations.nevuobj_size = None, style: Annotations.nevuobj_style = None, **params: Unpack[_MenuKwargs]):
+class Menu(BaseLayout, _TypedMenu):
+    @overload
+    def __init__(
+        self,
+        window: Window,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[MenuKwargsLong]
+    ): ...
+    @overload
+    def __init__(
+        self,
+        window: Window,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[MenuKwargsShort]
+    ): ...
+    def __init__(
+        self,
+        window: Window,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[MenuKwargs]
+    ):
         if size is None:
             size = window.size.copy()
         self.surface = None
-        super().__init__(None, size, style, **params)
-
         self._window: Window = window
-        self._window.callbacks.bind(BindType.Resize, self._on_window_resize)
+        self._window.callbacks.bind(Bind.Resize, self._on_window_resize)
+        self._context = Context(menu=self, window=window)
+        super().__init__(None, size, style, **params)
         size = self._normalize(size)
         self._lazy_init_wrapper(size = size, content = None)
+
         self.booted = True
         self._boot_up()
 
@@ -67,20 +100,21 @@ class Menu(BaseLayout):
             single_instance=True,
             clickable=False,
             hoverable=False,
-            draw_borders=False,
             z=-999,
-            bg_variant=True,
         )
         bg.set_coordinates(Vector2.from_xy(0, 0))
         bg._sended_z_link = True
-        self.bg_widget = bg
+        self._connect(bg)
+        result = self._bg_widget_setter(bg)
+        assert result
+        self.bg_widget = result
         return bg
 
-    def _lazy_init(self, size: Vector2 | list, content: None = None):
+    def _lazy_init(self, size: Vector2 | list, content: Any = None):
         self._cached_start_pos = self.start_pos
-        self.start_pos = self._normalize(self.start_pos)
+        self.start_pos = self._resolve_start_pos(self._window.rel or Vector2.from_xy(1,1), apply_center=False)
         super()._lazy_init(size, content)
-        self._on_window_resize(self.size * self._window.rel)
+        self._on_window_resize(self._window.original_size * self._window.rel)
         self.surface = self.renderer.core.create_surface(self.current_size)
         if self.bg_widget is None:
             self._create_bg_widget()
@@ -104,8 +138,8 @@ class Menu(BaseLayout):
         self.surface = self.renderer.core.create_surface(
             Vector2.from_xy(max(1.0, scaled.x), max(1.0, scaled.y))
         )
-        if self._start_pos_relative_placed:
-            self.set_coordinates(self._normalize(self._cached_start_pos))
+        if self.centered or self._start_pos_relative_placed:
+            self.set_coordinates(self._resolve_start_pos(resize_ratio, scaled))
         self.absolute_coordinates = self.coordinates + self._window.offset
         if layout := self.main_layout:
             layout.surface = self.surface
@@ -117,14 +151,52 @@ class Menu(BaseLayout):
 
     def _add_params(self):
         super()._add_params()
+        self._param_meta_require(BaseLayout)
         self._add_param("main_layout", BaseLayout | type(None), None, setter = self._main_layout_setter, layer = ParamLayer.Lazy)
+        self._add_param("centered", bool, False)
         self._change_param_default("z", -999)
+
+    def _resolve_start_axis(self, val, pos: int, resize_ratio: Vector2) -> float:
+        if not isinstance(val, _SizeRule):
+            return float(val)
+        rule_type = type(val)
+        if rule_type is Px:
+            return float(val.value)
+        render_size = self._window.original_size * resize_ratio
+        if rule_type in (Cvw, Vw):
+            return self._percent_helper(render_size.x, val.value)
+        if rule_type in (Cvh, Vh):
+            return self._percent_helper(render_size.y, val.value)
+        return self._size_rule_to_number(val, pos)
+
+    def _resolve_start_pos(
+        self,
+        resize_ratio: Vector2,
+        target_size: Vector2 | None = None,
+        *,
+        apply_center: bool = True,
+    ) -> Vector2:
+        menu_size = None
+        if apply_center:
+            menu_size = target_size if target_size is not None else self.size * resize_ratio
+            if self.centered and "start_pos" not in self.kwargs:
+                render_size = self._window.original_size * resize_ratio
+                return (render_size - menu_size) / 2
+
+        raw = self._cached_start_pos
+        pos = Vector2.from_xy(
+            self._resolve_start_axis(raw[0], 0, resize_ratio),
+            self._resolve_start_axis(raw[1], 1, resize_ratio),
+        )
+        if apply_center and self.centered and menu_size is not None:
+            pos -= menu_size / 2
+        return pos
 
     def _system_callback_binds(self):
         super()._system_callback_binds()
-        self._system_callbacks.bind(BindType.StyleChange, _menu_on_style_change)
+        self._system_callbacks.bind(Bind.StyleChange, _menu_on_style_change)
 
-    def _main_layout_setter(self, value):
+    def _main_layout_setter(self, value: BaseLayout):
         if self.main_layout is not None:
             self.main_layout.kill()
         if not value: return
@@ -133,14 +205,11 @@ class Menu(BaseLayout):
 
         value._template["size"] = self._normalize(value._template["size"])
 
-        value._connect_to_menu(self)
-
+        self._connect(value)
         value._init_start()
         value._boot_up()
         if value._wait_mode:
             value._lazy_init_wrapper(**value._template.__dict__)
-
-        value.first_parent_menu = self
 
         value._resize(self._resize_ratio)
         value.set_coordinates((self.current_size - value.current_size) / 2)
@@ -171,11 +240,11 @@ class Menu(BaseLayout):
         if not self._visible or self._wait_mode or self._dead or not self.surface:
             return
 
-        rtype = nevu_state.window.renderer_type
+        backend = self._forced_context.backend
 
         surf = self.surface
-        if rtype.raylib:
-            self._rl_predraw_widgets()
+        if backend.raylib:
+            self._raylib_predraw()
             predraw_raylib_widgets(self._main_layout_list or [], None, None)
             if self.canvas:
                 for c_item in self.canvas._content:
@@ -190,7 +259,7 @@ class Menu(BaseLayout):
                     self.main_layout.draw()
                 end_blend_mode()
             self._window.renderer.blit(surf.native.texture, self.absolute_coordinates.get_int_tuple())
-        elif rtype.pygame:
+        elif backend.pygame:
             surf.fill(color.Blank)
             super().draw()
             if self.main_layout:
@@ -210,23 +279,17 @@ class Menu(BaseLayout):
 
     def _init_objects(self):
         super()._init_objects()
-        self.first_parent_menu = self
-        self._parent_menu = self
 
     def _kill_base(self):
         super()._kill_base()
         if self._window:
-            self._window.callbacks.unbind(BindType.Resize, self._on_window_resize)
+            self._window.callbacks.unbind(Bind.Resize, self._on_window_resize)
             self._window = None
         if self.main_layout:
             self.main_layout.kill()
             self._main_layout_list = None
         self.main_layout = None
 
-    def _connect_to_layout(self, layout: BaseLayout):
-        raise NotImplementedError("Menu can not be connected to another layout.")
-    def _connect_to_menu(self, menu: Menu):
-        raise NotImplementedError("Menu can not be connected to another menu.")
     def add_item(self, item: NevuObject):
         raise NotImplementedError("Menu doesn't support adding items. Use add_floating_item if you really want to add an item inside.")
     def clone(self):
