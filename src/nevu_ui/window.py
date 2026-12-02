@@ -1,19 +1,19 @@
 import sys
-from typing import TYPE_CHECKING, NotRequired, TypeGuard, Unpack, final
-
+from typing import TYPE_CHECKING, NotRequired, TypeGuard, Unpack, final, TypedDict
 from nevu_ui.cython.raylib.raylib import get_screen_height, get_screen_width, is_window_resized, set_target_fps, window_should_close
-from typing_extensions import TypedDict
-
 from nevu_ui.cython.callbacks.callbacks import Callbacks
+from nevu_ui.cython.vector2.vector2 import new_vector2
+from nevu_ui.presentation import color
 
 if TYPE_CHECKING:
     from pygame import Surface
 
 import nevu_ui.core.modules as md
 from nevu_ui.core.classes import ConfigType, Counter
-from nevu_ui.core.enums import Backend, BindType, ResizeType
+from nevu_ui.core.enums import Backend, Bind, ResizeType
 from nevu_ui.core.modules import init_modules
 from nevu_ui.core.state import nevu_state
+from nevu_ui.core.annotations import RGBA
 from nevu_ui.cython.display.display import (
     WindowRendererBase,
     WindowRendererPygame,
@@ -57,32 +57,29 @@ class WindowKwargs(TypedDict):
     base_fps: NotRequired[int]
     debounce: NotRequired[bool]
 
-window_resize_type = ResizeType.CropToRatio
-window_specific_update = lambda *args, **kwargs: print(
-    "Unexpected something happened in window specific update"
+_kwargs_to_param = dict(
+    title = ("_title", str, "nevu window"),
+    minsize = ("minsize", Vector2 | type(None) | tuple | list, None),
+    resizable = ("resizable", bool, True),
+    ratio = ("_ratio", Vector2 | type(None) | tuple | list, None),
+    resize_type = ("_resize_type", ResizeType, ResizeType.CropToRatio),
+    backend = ("backend", Backend, Backend.Pygame),
+    base_fps = ("_fps", int, 60),
+    debounce = ("debounce", bool, True),
 )
-window_update_utils = lambda *args, **kwargs: print(
-    "Unexpected something happened in window update utils"
-)
-
-window_initialized = False
-
-_kwargs_to_param = {
-    "title": ("_title", str, "nevu window"),
-    "minsize": ("minsize", Vector2 | type(None) | tuple | list, None),
-    "resizable": ("resizable", bool, True),
-    "ratio": ("_ratio", Vector2 | type(None) | tuple | list, None),
-    # "resize_type": ("_resize_type", ResizeType, ResizeType.CropToRatio),
-    "backend": ("backend", Backend, Backend.Pygame),
-    "base_fps": ("_fps", int, 60),
-    "debounce": ("debounce", bool, True),
-}
 
 # ONLY FOR RAYLIB !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 _I_AM_DEBUG = False
 
 class Window:
     _renderer: WindowRendererBase
+    backend: Backend
+    _title: str
+    resizable: bool
+    minsize: Vector2
+    _ratio: Vector2
+    _fps: int
+    debounce: bool
     __slots__ = [
         "_clock",
         "_crop_height_offset",
@@ -98,17 +95,19 @@ class Window:
         "_x2_offset",
         "backend",
         "begin_frame",
+        "end_frame",
         "callbacks",
         "debounce",
         "minsize",
         "offset",
-        "on_resize",
-        "on_update",
         "pygame_unicode",
         "renderer_type",
         "resizable",
         "size",
-        "z_system"
+        "z_system",
+        "_resize_type",
+        "_specific_update",
+        "current_events",
     ]
 
     @staticmethod
@@ -123,14 +122,6 @@ class Window:
             return width - (height * ratio.x / ratio.y), default[1]
         crop_height = height - (width * ratio.y / ratio.x)
         return default[0], crop_height
-
-    backend: Backend
-    _title: str
-    resizable: bool
-    minsize: Vector2
-    _ratio: Vector2
-    _fps: int
-    debounce: bool
 
     def _init_base(self):
         global window_update_utils
@@ -147,13 +138,10 @@ class Window:
 
         init_modules()
 
-        self._init_hooks()
         self._init_lists(size)
         self._init_graphics()
 
-        nevu_state.current_events = []
-
-        if window_resize_type == ResizeType.CropToRatio:
+        if self._resize_type == ResizeType.CropToRatio:
             self._recalculate_render_area()
 
         self.z_system = ZSystem()
@@ -166,10 +154,7 @@ class Window:
             self._clock = md.pygame.time.Clock()
 
         self.begin_frame = self._renderer.begin_frame
-
-    def _init_hooks(self):
-        self.on_update = []
-        self.on_resize = []
+        self.end_frame = self._renderer.end_frame
 
     def _init_kwargs(self, **kwargs):
         kw_keys = list(_kwargs_to_param.keys())
@@ -182,9 +167,6 @@ class Window:
                 raise TypeError(
                     f"Expected {type_of} for {key}, got {type(val).__name__}"
                 )
-        if "resize_type" in kwargs:
-            global window_resize_type
-            window_resize_type = kwargs["resize_type"]
 
     def _init_globals(self):
         global mouse, keyboard
@@ -197,7 +179,7 @@ class Window:
     def _init_lists(self, size):
         minsize = self.minsize
         ratio = self._ratio
-        ratio = Vector2(0, 0) if ratio is None else Vector2(ratio)
+        ratio = Vector2() if ratio is None else Vector2(ratio)
         self._ratio = ratio
         self._original_size = Vector2(size)
         self.size = Vector2(size)
@@ -206,11 +188,11 @@ class Window:
 
         self._crop_width_offset = 0
         self._crop_height_offset = 0
-        self.offset = Vector2(0, 0)
-        self._x2_offset = Vector2(0, 0)
+        self.offset = Vector2()
+        self._x2_offset = Vector2()
+        self.current_events = []
 
     def _init_graphics(self):
-        global window_specific_update
         kwargs = self._get_graphics_kwargs()
         back_to_class = {
             Backend.Pygame: WindowRendererPygame,
@@ -220,8 +202,8 @@ class Window:
             Backend.RayLib: self._update_raylib,
             Backend.Pygame: self._update_pygame,
         }
-        window_specific_update = back_to_update[self.backend]
-        if not window_specific_update:
+        self._specific_update = back_to_update[self.backend]
+        if not self._specific_update:
             raise RuntimeError(f"Backend {self.backend} is not supported -w-")
         self._renderer = back_to_class[self.backend](**kwargs)
 
@@ -246,7 +228,7 @@ class Window:
 
     @property
     def screen(self):
-        """Currently useful only for pygame-like backends."""
+        """Useful only for pygame backend."""
         screen = self._renderer.screen
         if screen is None:
             raise ValueError("Screen cannot be uptained with selected backend.")
@@ -256,37 +238,32 @@ class Window:
     def renderer(self) -> WindowRendererBase:
         return self._renderer
 
-    def uninitialize(self):
-        global window_initialized
-        window_initialized = False
+    #def uninitialize(self): TODO: REMAKE
+    #    global window_initialized
+    #    window_initialized = False
 
     def is_raylib(self, renderer) -> TypeGuard[WindowRendererRaylib]:
-        return isinstance(self._renderer, WindowRendererRaylib)
+        return isinstance(renderer, WindowRendererRaylib)
 
-    def is_legacy(self, renderer) -> TypeGuard[WindowRendererPygame]:
-        return isinstance(self._renderer, WindowRendererPygame)
+    def is_pygame(self, renderer) -> TypeGuard[WindowRendererPygame]:
+        return isinstance(renderer, WindowRendererPygame)
 
-    def clear(self, color=(0, 0, 0, 0)):
+    def clear(self, color: RGBA = color.Blank):
         self._renderer.clear(color)
 
     def _recalculate_render_area(self):
         current_w, current_h = self._renderer.get_size_tuple()
-        target_ratio = self._ratio or self._original_size
+        target_ratio = self._ratio if self.ratio.x != 0 and self.ratio.y != 0 else self._original_size
         self._crop_width_offset, self._crop_height_offset = self.crop_to_ratio(
             current_w, current_h, target_ratio
         )
-        self.offset = Vector2(
+        self.offset = new_vector2(
             self._crop_width_offset / 2, self._crop_height_offset / 2
         )
-        self._x2_offset = Vector2(self._crop_width_offset, self._crop_height_offset)
+        self._x2_offset = new_vector2(self._crop_width_offset, self._crop_height_offset)
 
     def add_request(self, z_request: ZRequest):
         self.z_system.add(z_request)
-
-    def end_frame(self):
-        self._renderer.end_frame()
-        nevu_state._hovered = 0
-        nevu_state._clicked_recently = 0
 
     @property
     def gui_hovered(self) -> bool:
@@ -326,22 +303,22 @@ class Window:
                 unicoded = True
             if (
                 event.type == pygame.VIDEORESIZE
-                and window_resize_type != ResizeType.ResizeFromOriginal
+                and self._resize_type != ResizeType.ResizeFromOriginal
             ):
                 w, h = event.w, event.h
                 self.size = Vector2(w, h)
                 self._debouncing.val = 0
-        if unicoded == False:
+        if unicoded is False:
             self.pygame_unicode = None
         self._clock.tick(fps)
 
     def update_events(self, events: list | None = None):
         """Manual event update for pygame backend"""
-        nevu_state.current_events = events
+        self.current_events = events
 
     def update_utils(self, events: list | None = None):
         """Manual utils update"""
-        window_update_utils(events)
+        self._update_utils(events)
 
     def update_zsystem(self):
         """Manual ZSystem update"""
@@ -363,9 +340,9 @@ class Window:
         """Events required only for pygame backend"""
         if events is None and self.renderer_type.pygame_like:
             events = md.pygame.event.get()
-        nevu_state.current_events = events
-        window_update_utils(events)
-        window_specific_update(events, fps)
+        self.current_events = events
+        self._update_utils(events)
+        self._specific_update(events, fps)
 
         debounce = self._debouncing
         if 0 <= debounce.val < debounce.max_val:
@@ -384,21 +361,16 @@ class Window:
             mouse.any_wheel,
             mouse.wheel_down,
         )
-        self.callbacks.run(BindType.Update, self)
-        if on_update := self.on_update:
-            self._hook_cycle(on_update)
+        self.callbacks.run(Bind.Update, self)
 
     def _resize(self):
-        if window_resize_type == ResizeType.CropToRatio:
+        if self._resize_type == ResizeType.CropToRatio:
             self._recalculate_render_area()
             render_width = self.size[0] - self._crop_width_offset
             render_height = self.size[1] - self._crop_height_offset
-            self.callbacks.run(BindType.Resize, Vector2(render_width, render_height))
+            self.callbacks.run(Bind.Resize, Vector2(render_width, render_height))
         else:
-            self.callbacks.run(BindType.Resize, self.size)
-
-        if on_resize := self.on_resize:
-            self._hook_cycle(on_resize)
+            self.callbacks.run(Bind.Resize, self.size)
 
     def draw_overlay(self):
         if _I_AM_DEBUG:
@@ -406,6 +378,8 @@ class Window:
         if not overlay.pipeline:
             return
         surface = overlay.get_result(self.size)
+        assert surface
+
         if self.renderer_type.raylib:
             surface = surface.native.texture
             md.rl.begin_blend_mode(md.rl.BlendMode.BLEND_ALPHA_PREMULTIPLY)
@@ -420,7 +394,7 @@ class Window:
             md.rl.end_blend_mode()
 
     def _update_utils(self, events):
-        mouse.update(events)  # type: ignore
+        mouse.update(events)
         time.update()
         keyboard.update()
 
@@ -431,10 +405,7 @@ class Window:
     @title.setter
     def title(self, text: str):
         self._title = text
-        if self.renderer_type.raylib:
-            md.rl.set_window_title(text)
-        else:
-            md.pygame.display.set_caption(self._title)
+        self.set_title(text)
 
     @property
     def ratio(self):
@@ -449,11 +420,6 @@ class Window:
     def original_size(self):
         return self._original_size
 
-    def _hook_cycle(self, hook_list: list):
-        for hook in hook_list:
-            if hook:
-                hook()
-
     @property
     def rel(self):
         return Vector2((self.size - self._x2_offset) / self.original_size)
@@ -463,7 +429,6 @@ class Window:
 
 
 _initialized_window_kwargs_buffer = None
-
 
 class InitializedWindow(Window):
     @staticmethod
@@ -479,9 +444,7 @@ class InitializedWindow(Window):
         _initialized_window_kwargs_buffer = None
         return window
 
-
     def _init_graphics(self):
-        global window_specific_update
         kwargs = _initialized_window_kwargs_buffer
         back_to_class = {
             Backend.Pygame: WindowRendererPygame,
@@ -497,23 +460,20 @@ class InitializedWindow(Window):
             self._renderer = back_to_class[self.backend].create_initialized(
                 self, **kwargs
             )
-        window_specific_update = back_to_update[self.backend]
+        self._specific_update = back_to_update[self.backend]
         self.renderer_type._initial_check()
 
     def __init__(self, **kwargs):
-        """Do not use as constructor, use from_raylib, from_pygame"""
+        """Do NOT use as constructor, use from_raylib, from_pygame"""
         self._init_base()
         self._init_kwargs(**kwargs)
 
         init_modules()
 
         self._init_graphics()
-        self._init_hooks()
         self._init_lists(self.renderer.get_size_tuple())
 
-        nevu_state.current_events = []
-
-        if window_resize_type == ResizeType.CropToRatio:
+        if self._resize_type == ResizeType.CropToRatio:
             self._recalculate_render_area()
         self.callbacks = Callbacks()
         self.z_system = ZSystem()
@@ -523,8 +483,8 @@ class InitializedWindow(Window):
         self._init_globals()
         if not self.renderer_type.raylib:
             self._clock = md.pygame.time.Clock()
-
         self.begin_frame = self._renderer.begin_frame
+        self.end_frame = self._renderer.end_frame
 
 
 class ConfiguredWindow(Window):
@@ -536,7 +496,6 @@ class ConfiguredWindow(Window):
         title = standart_config.win_config["title"]
         resizeable = standart_config.win_config["resizable"]
         base_fps = standart_config.win_config["fps"]
-        # fps = standart_config.win_config["fps"] TODO
         super().__init__(
             title=title,
             size=size,
