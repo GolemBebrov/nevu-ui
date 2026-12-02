@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 from weakref import ReferenceType, ref
 
-from nevu_ui.core.annotations import Annotations
+from nevu_ui.core.annotations import RGBA, RadiusLike, Vec2LikeFull
 from nevu_ui.core.enums import RenderReturnType
 from nevu_ui.core.size import _SizeRule
 from nevu_ui.core.size.rules import (
@@ -54,11 +54,11 @@ def _resolve_rule(rule: _SizeRule, pos_idx: int, root: NevuObject | None) -> flo
         if rule_type is FillH:
             return _percent(root.size.y, val)
         if rule_type is CFill:
-            return _percent(root._no_borders_current_size[pos_idx], val)
+            return _percent(root._current_size_no_borders[pos_idx], val)
         if rule_type is CFillW:
-            return _percent(root._no_borders_current_size.x, val)
+            return _percent(root._current_size_no_borders.x, val)
         if rule_type is CFillH:
-            return _percent(root._no_borders_current_size.y, val)
+            return _percent(root._current_size_no_borders.y, val)
 
     if rule_type in _all_gcx:
         raise ValueError(f"Handling for SizeRule '{rule_type.__name__}' is only Grid feature")
@@ -72,7 +72,7 @@ def _resolve_coord(val: Any, pos_idx: int, root: NevuObject | None) -> float:
         return float(val)
     return 0
 
-def _resolve_vec2_like(val: Annotations.vec2_all, root: NevuObject | None) -> Vector2:
+def _resolve_vec2_like(val: Vec2LikeFull, root: NevuObject | None) -> Vector2:
     if isinstance(val, Vector2):
         return Vector2.from_xy(
             _resolve_coord(val.x, 0, root),
@@ -109,8 +109,8 @@ class CanvasRectData(_CanvasDataType):
     def __init__(
         self,
         *,
-        pos: Annotations.vec2_all,
-        size: Annotations.vec2_all,
+        pos: Vec2LikeFull,
+        size: Vec2LikeFull,
         style: Style,
         id: str | None = None,
         relative: bool = True,
@@ -136,12 +136,8 @@ class CanvasRectData(_CanvasDataType):
 
         if size.x <= 0 or size.y <= 0: return
 
-        subtheme_role = root.subtheme_role
-        inverted = getattr(root, "inverted", False)
-        bg_variant = root.bg_variant
-
-        bg_color = self.style.get_content_color(subtheme_role, inverted=inverted, swap=bg_variant)
-        border_color = self.style.get_border_color(subtheme_role, inverted=inverted, swap=bg_variant)
+        bg_color = self.style.get_content_color(default=root._default_subtheme_role)
+        border_color = self.style.get_border_color(default=root._default_subtheme_role)
 
         correct_size = (int(size.x), int(size.y))
         state_key = (
@@ -149,8 +145,6 @@ class CanvasRectData(_CanvasDataType):
             id(self.style),
             bg_color,
             border_color,
-            inverted,
-            bg_variant,
         )
 
         if self._cached_surface is None or self._cached_key != state_key:
@@ -164,6 +158,7 @@ class CanvasRectData(_CanvasDataType):
                     radius_support=True,
                     gradient_support=True,
                     return_type=RenderReturnType.CreateNew,
+                    relm=root.relm(1),
                 )
             )
             self._cached_key = state_key
@@ -184,10 +179,10 @@ class CanvasLineData(_CanvasDataType):
     def __init__(
         self,
         *,
-        pos_from: Annotations.vec2_all,
-        pos_to: Annotations.vec2_all,
+        pos_from: Vec2LikeFull,
+        pos_to: Vec2LikeFull,
         width: int | float,
-        color: Annotations.rgba_color | None = None,
+        color: RGBA | None = None,
         style: Style,
         id: str | None = None,
         relative: bool = True,
@@ -208,11 +203,7 @@ class CanvasLineData(_CanvasDataType):
         pos_from = root.rel(self.pos_from) if self.relative else self.pos_from
         pos_to = root.rel(self.pos_to) if self.relative else self.pos_to
 
-        subtheme_role = root.subtheme_role
-        inverted = getattr(root, "inverted", False)
-        bg_variant = root.bg_variant
-
-        color = self.color or self.style.get_border_color(subtheme_role, inverted=inverted, swap=bg_variant)
+        color = self.color or self.style.get_border_color(default=root._default_subtheme_role)
 
         renderer.core.draw_line(
             surface,
@@ -241,8 +232,8 @@ class CanvasCircleData(_CanvasDataType):
     def __init__(
         self,
         *,
-        pos: Annotations.vec2_all,
-        radius: Annotations.rad_like,
+        pos: Vec2LikeFull,
+        radius: RadiusLike,
         style: Style,
         id: str | None = None,
         relative: bool = True,
@@ -274,12 +265,8 @@ class CanvasCircleData(_CanvasDataType):
 
         circle_style = self.style(border_radius=radius)
 
-        subtheme_role = root.subtheme_role
-        inverted = getattr(root, "inverted", False)
-        bg_variant = root.bg_variant
-
-        bg_color = self.style.get_content_color(subtheme_role, inverted=inverted, swap=bg_variant)
-        border_color = self.style.get_border_color(subtheme_role, inverted=inverted, swap=bg_variant)
+        bg_color = self.style.get_content_color(default=root._default_subtheme_role)
+        border_color = self.style.get_border_color(default=root._default_subtheme_role)
 
         correct_size = (int(size.x), int(size.y))
         state_key = (
@@ -287,8 +274,6 @@ class CanvasCircleData(_CanvasDataType):
             id(circle_style),
             bg_color,
             border_color,
-            inverted,
-            bg_variant,
         )
 
         if self._cached_surface is None or self._cached_key != state_key:
@@ -302,6 +287,7 @@ class CanvasCircleData(_CanvasDataType):
                     radius_support=True,
                     gradient_support=True,
                     return_type=RenderReturnType.CreateNew,
+                    relm=root.relm(1),
                 )
             )
             self._cached_key = state_key
@@ -379,8 +365,8 @@ class Canvas:
 
     def draw_rect(
         self,
-        pos: Annotations.vec2_all,
-        size: Annotations.vec2_all,
+        pos: Vec2LikeFull,
+        size: Vec2LikeFull,
         *,
         style: Style | None = None,
         relative: bool = True,
@@ -397,11 +383,11 @@ class Canvas:
 
     def draw_line(
         self,
-        pos_from: Annotations.vec2_all,
-        pos_to: Annotations.vec2_all,
+        pos_from: Vec2LikeFull,
+        pos_to: Vec2LikeFull,
         width: int | float = 1,
         *,
-        color: Annotations.rgba_color | None = None,
+        color: RGBA | None = None,
         style: Style | None = None,
         relative: bool = True,
         id: str | None = None,
@@ -419,8 +405,8 @@ class Canvas:
 
     def draw_circle(
         self,
-        pos: Annotations.vec2_all,
-        radius: Annotations.rad_like,
+        pos: Vec2LikeFull,
+        radius: RadiusLike,
         *,
         style: Style | None = None,
         relative: bool = True,
@@ -439,8 +425,8 @@ class Canvas:
         self,
         id: str,
         *,
-        pos: Annotations.vec2_all | None = None,
-        size: Annotations.vec2_all | None = None,
+        pos: Vec2LikeFull | None = None,
+        size: Vec2LikeFull | None = None,
         style: Style | None = None,
         relative: bool | None = None,
     ) -> Canvas:
@@ -463,10 +449,10 @@ class Canvas:
         self,
         id: str,
         *,
-        pos_from: Annotations.vec2_all | None = None,
-        pos_to: Annotations.vec2_all | None = None,
+        pos_from: Vec2LikeFull | None = None,
+        pos_to: Vec2LikeFull | None = None,
         width: float | None = None,
-        color: Annotations.rgba_color | None = None,
+        color: RGBA | None = None,
         style: Style | None = None,
         relative: bool | None = None,
     ) -> Canvas:
@@ -493,8 +479,8 @@ class Canvas:
         self,
         id: str,
         *,
-        pos: Annotations.vec2_all | None = None,
-        radius: Annotations.rad_like | None = None,
+        pos: Vec2LikeFull | None = None,
+        radius: RadiusLike | None = None,
         style: Style | None = None,
         relative: bool | None = None,
     ) -> Canvas:
