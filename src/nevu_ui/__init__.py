@@ -1,11 +1,8 @@
 from .core import size
-from .core.annotations import VERSION, Annotations
-from .core.classes import TooltipType, nevu_globals
+from .core.annotations import VERSION
 from .components.nevuobject import NevuObject  # noqa: I001
-from .components._typehints import nevu_object_defaults
 from .components.widgets import (
     Button,
-    Element,
     ElementSwitcher,
     EmptyWidget,
     Input,
@@ -33,8 +30,8 @@ from .components.layouts import (
 )
 from .components import CheckBoxGroup
 from . import components, core, presentation, utils
-from .components._typehints import widget_defaults, defaults
-
+from .components._defaults import defaults
+from .core.classes import Element
 from .cython.callbacks.callbacks import Callbacks
 from .core.enums import (
     Align,
@@ -47,7 +44,7 @@ from .core.enums import (
     HoverState,
     LinearSide,
     RadialPosition,
-    BindType,
+    Bind,
     FlexJustify
 )
 from .core.size.rules import(
@@ -133,7 +130,7 @@ __all__ = [  # noqa: RUF022
     "Canvas",
     "Window",
     "CacheType",
-    "BindType",
+    "Bind",
     "FontLibrary",
     "HoverState",
     "ConfiguredWindow",
@@ -141,8 +138,6 @@ __all__ = [  # noqa: RUF022
     "get_all_colorthemes",
     "get_colortheme",
     "NevuObject",
-    "nevu_object_defaults",
-    "widget_defaults",
     "defaults",
     "Manager",
     "Vector2",
@@ -153,7 +148,6 @@ __all__ = [  # noqa: RUF022
     "get_all_styles",
     "get_all_colors",
     "overlay",
-    "TooltipType",
     # ===Widgets===
     "Widget",
     "Label",

@@ -1,6 +1,6 @@
 # TypedDicts
 from .button import Button
-from .element_switcher import Element, ElementSwitcher
+from .element_switcher import ElementSwitcher
 from .empty_widget import EmptyWidget
 from .input import Input
 from .label import Label
@@ -12,7 +12,6 @@ from .widget import Widget
 
 __all__ = [
     "Button",
-    "Element",
     "ElementSwitcher",
     "EmptyWidget",
     "Input",
