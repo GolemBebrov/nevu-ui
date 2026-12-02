@@ -3,16 +3,14 @@ from __future__ import annotations
 import copy
 from collections.abc import Iterator
 from itertools import chain
-from typing import TYPE_CHECKING, Any, TypeGuard, Unpack
+from typing import Any, TypeGuard, Unpack, overload
 
-if TYPE_CHECKING:
-    from nevu_ui.components.layouts.menu import Menu
-from nevu_ui.components._typehints import _LayoutTemplate, _LayoutTypeKwargs
+from nevu_ui.core.annotations import SizeLike, StyleLike
+from nevu_ui.components._templates import _LayoutTemplate
 from nevu_ui.components.nevuobject import NevuObject
 from nevu_ui.components.widgets import Widget
-from nevu_ui.core import Annotations
 from nevu_ui.core.error_formats import format_nvtype_nvobject_error
-from nevu_ui.core.enums import CustomFunctions, ParamLayer
+from nevu_ui.core.enums import Bind, CustomFunctions, ParamLayer
 from nevu_ui.core.size.rules import (
     Auto,
     CFill,
@@ -32,17 +30,49 @@ from nevu_ui.cython.logic.logic import (
     draw_floating_items,
     predraw_raylib_widgets,
 )
+from nevu_ui.components._typehints import (
+    BaseLayoutKwargs,
+    BaseLayoutKwargsLong,
+    BaseLayoutKwargsShort,
+    _TypedBaseLayout
+)
 from nevu_ui.cython.vector2 import Vector2
-from nevu_ui.presentation.style import Style, _StyleKwargs
+from nevu_ui.presentation.style import Style
+from nevu_ui.presentation._style_typed import _StyleParams
 
 
-class BaseLayout(NevuObject):
+class BaseLayout(NevuObject, _TypedBaseLayout):
     items: list[NevuObject]
     floating_items: list[NevuObject]
     content_type = list
-    _parent_layout: BaseLayout | None
-    _parent_menu: Menu | None
-    bg_widget: Widget | None
+    @overload
+    def __init__(
+        self,
+        content: Any = None,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[BaseLayoutKwargsLong],
+    ): ...
+    @overload
+    def __init__(
+        self,
+        content: Any = None,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[BaseLayoutKwargsShort],
+    ): ...
+    def __init__(
+        self,
+        content: Any = None,
+        size: SizeLike = None,
+        style: StyleLike = None,
+        **params: Unpack[BaseLayoutKwargs],
+    ):
+        super().__init__(size, style, **params)
+        self._set_node_type(1)
+        self.add_items(content)
+        self._template = self._create_template(content = content, size = self._template.size)
+
 
     def _all_items(self) -> Iterator[NevuObject]:
         return chain(self.items, self.floating_items)
@@ -53,36 +83,25 @@ class BaseLayout(NevuObject):
     def _uninitialized_layout_error(self, item):
         return ValueError(f"Cant use {item} in uninitialized layout {self}")
 
-    def _rl_predraw_widgets(self):
+    def _raylib_predraw(self):
         if self.items:
             predraw_raylib_widgets(self.items, BaseLayout, Widget)
         if self.floating_items:
             predraw_raylib_widgets(self.floating_items, BaseLayout, Widget)
+        self._draw_canvas()
 
     def _boot_up(self):
         self.booted = True
         for item in self._all_items():
             assert isinstance(item, (Widget, BaseLayout))
+            self._connect(item)
             self._normalize_item_size(item)
-
             self._start_item(item)
             item.booted = True
             item._boot_up()
 
     def __getitem__(self, id: str) -> NevuObject:
         return self.get_item_by_id_strict(id)
-
-    def __init__(
-        self,
-        content: Any = None,
-        size: Annotations.nevuobj_size = None,
-        style: Annotations.nevuobj_style = None,
-        **params: Unpack[_LayoutTypeKwargs],
-    ):
-        super().__init__(size, style, **params)
-        self._set_node_type(1)
-        self.add_items(content)
-        self._template = self._create_template(content = content, size = self._template.size)
 
     def _create_template(self, content: Any, size: Any):  # type: ignore
         return _LayoutTemplate(content = content, size = size)
@@ -106,21 +125,22 @@ class BaseLayout(NevuObject):
             CustomFunctions.draw_end
         )
 
-    def _init_objects(self):
-        super()._init_objects()
-        self.surface = None
-        self.first_parent_menu = None
-        self._parent_menu = None
-        self._parent_layout = None
-
     def _lazy_init(self, size: Vector2 | list, content: content_type | None = None):
         super()._lazy_init(size)
 
+    def _system_callback_binds(self):
+        super()._system_callback_binds()
+        self._system_callbacks.bind(Bind.ItemAdd, _layout_on_item_add)
+        self._system_callbacks.bind(Bind.ItemSizeChange, _layout_on_item_size)
+        self._system_callbacks.bind(Bind.ItemKill, _layout_on_item_kill)
+        self._system_callbacks.bind(Bind.SelfAdded, _layout_on_self_added)
+
     def _add_params(self):
         super()._add_params()
+        self._param_meta_require(Widget)
         self._add_param("bg_widget", Widget | type(None), None, layer = ParamLayer.Lazy, setter = self._bg_widget_setter)
 
-    def _bg_widget_setter(self, value):
+    def _bg_widget_setter(self, value) -> Widget | None:
         if self.bg_widget:
             self.kill_item(self.bg_widget)
         if value is None: return
@@ -130,6 +150,7 @@ class BaseLayout(NevuObject):
         value = self.add_floating_item(value)
         value.size = self.size.xy
         value.z = -999
+        self._connect(value)
         assert self.floating_items[-1] is value, f"{self.floating_items[-1], value}"
         return value
 
@@ -158,23 +179,23 @@ class BaseLayout(NevuObject):
         return size / 100 * value
 
     def _parse_vx(self, viewport_rule: _SizeRule, viewport_type: type[_SizeRule], pos: int) -> float | None:
-        if self.first_parent_menu is None:
+        if self._context.menu is None:
             raise self._unconnected_layout_error("Vx like coords")
-        if self.first_parent_menu._window is None:
+        if self._context.menu._window is None:
             raise self._uninitialized_layout_error("Vx like coords")
         if viewport_type is Cvw:
-            return self._percent_helper(self.first_parent_menu._window.size.x, viewport_rule.value)
+            return self._percent_helper(self._context.menu._window.size.x, viewport_rule.value)
         elif viewport_type is Cvh:
-            return self._percent_helper(self.first_parent_menu._window.size.y, viewport_rule.value)
+            return self._percent_helper(self._context.menu._window.size.y, viewport_rule.value)
         elif viewport_type is Vw:
-            return self._percent_helper(self.first_parent_menu._window.original_size.x, viewport_rule.value)
+            return self._percent_helper(self._context.menu._window.original_size.x, viewport_rule.value)
         elif viewport_type is Vh:
-            return self._percent_helper(self.first_parent_menu._window.original_size.y, viewport_rule.value)
+            return self._percent_helper(self._context.menu._window.original_size.y, viewport_rule.value)
 
     def _parse_fillx(self, fill_rule: _SizeRule, fill_type: type[_SizeRule], pos: int) -> float | None:
-        if self.first_parent_menu is None:
+        if self._context.menu is None:
             raise self._unconnected_layout_error("FillX coords")
-        if self.first_parent_menu._window is None:
+        if self._context.menu._window is None:
             raise self._uninitialized_layout_error("FillX coords")
         if fill_type is Fill:
             return self._percent_helper(self.original_size[pos], fill_rule.value)
@@ -183,11 +204,11 @@ class BaseLayout(NevuObject):
         elif fill_type is FillH:
             return self._percent_helper(self.original_size.y, fill_rule.value)
         elif fill_type is CFill:
-            return self._percent_helper(self._no_borders_current_size[pos], fill_rule.value)
+            return self._percent_helper(self._current_size_no_borders[pos], fill_rule.value)
         elif fill_type is CFillW:
-            return self._percent_helper(self._no_borders_current_size.x, fill_rule.value)
+            return self._percent_helper(self._current_size_no_borders.x, fill_rule.value)
         elif fill_type is CFillH:
-            return self._percent_helper(self._no_borders_current_size.y, fill_rule.value)
+            return self._percent_helper(self._current_size_no_borders.y, fill_rule.value)
 
     def _parse_gcx(self, grid_cell_rule: _SizeRule, grid_cell_type: type[_SizeRule], pos: int):
         if grid_cell_type in _all_gcx:
@@ -224,14 +245,12 @@ class BaseLayout(NevuObject):
         return Vector2.from_xy(x, y)
 
     def _normalize_item_size(self, item: NevuObject):
-        if self.booted == False: return
+        if self.booted is False: return
         item_size = item._template.size
         assert item_size is not None, f"in {self} with {self.id}: {item} with {item.id} has no size"
         item._template["size"] = self._normalize(item_size)
 
     def _start_item(self, item: NevuObject):
-        if isinstance(item, BaseLayout):
-            item._connect_to_layout(self)
         if self.booted is False: return
 
         item._wait_mode = False
@@ -254,8 +273,6 @@ class BaseLayout(NevuObject):
     def is_widget(item: Any) -> TypeGuard[Widget]:
         return isinstance(item, Widget)
 
-    def _on_item_add(self, item: NevuObject): ...
-
     def _item_add(self, item: NevuObject):
         if self._locked:
             raise RuntimeError(f"{self.__class__.__name__} with {self.get_param("id")} is locked.")
@@ -271,10 +288,7 @@ class BaseLayout(NevuObject):
             )
         if not item.single_instance:
             item = item.clone()
-        if self.is_layout(item):
-            item._connect_to_layout(self)
-        else:
-            item._parent_layout = self
+        self._connect(item)
         self._normalize_item_size(item)
         self._start_item(item)
         if self.booted:
@@ -283,24 +297,20 @@ class BaseLayout(NevuObject):
             item._resize(self._resize_ratio)
         return item
 
-    def _after_item_add(self, item: NevuObject):
-        if self._parent_layout:
-            self._parent_layout._on_item_add(item)
-
     def add_item(self, item: NevuObject):
         item = self._item_add(item)
+        self._notify(Bind.BeforeItemAdd, item)
         self.items.append(item)
-        self.cached_coordinates = None
-        self._after_item_add(item)
-        self._on_item_add(item)
+        self._notify(Bind.ItemAdd, item)
+        item._notify(Bind.SelfAdded, self)
         return item
 
     def add_floating_item(self, item: NevuObject):
         item = self._item_add(item)
+        self._notify(Bind.BeforeItemAdd, item)
         self.floating_items.append(item)
-        self.cached_coordinates = None
-        self._after_item_add(item)
-        self._on_item_add(item)
+        self._notify(Bind.ItemAdd, item)
+        item._notify(Bind.SelfAdded, self)
         return item
 
     def lock(self):
@@ -322,7 +332,7 @@ class BaseLayout(NevuObject):
             self.bg_widget.style = style
             self.bg_widget.cache.clear()
 
-    def set_items_style_patch(self, **patch: Unpack[_StyleKwargs]):
+    def set_items_style_patch(self, **patch: Unpack[_StyleParams]):
         for item in self._all_items():
             assert isinstance(item, (Widget, BaseLayout))
             if self.is_widget(item):
@@ -335,15 +345,8 @@ class BaseLayout(NevuObject):
         draw_floating_items(self, self.floating_items, BaseLayout, Widget)
 
     def _update_start(self):
-        if self._parent_menu:
-            self.surface = self._parent_menu.surface  # type: ignore
-
-        elif self._parent_layout:
-            self.surface = self._parent_layout.surface
-            self.first_parent_menu = self._parent_layout.first_parent_menu
-
         for item in self.floating_items:
-            assert self.first_parent_menu, self._unconnected_layout_error(item)
+            assert self._context.menu, self._unconnected_layout_error(item)
             item.absolute_coordinates = (
                 self.absolute_coordinates + self.rel(item.coordinates)
             )
@@ -358,20 +361,6 @@ class BaseLayout(NevuObject):
                 continue
             self._normalize_item_size(item)
             self._start_item(item)
-
-    def _connect_to_parent(
-        self, attr: tuple[str, Any], surface: Any, first_parent_menu: Menu | None
-    ):
-        setattr(self, *attr)
-        self.surface = surface
-        self.first_parent_menu = first_parent_menu
-        self.cached_coordinates = None
-
-    def _connect_to_menu(self, menu: Menu):
-        self._connect_to_parent(("_parent_menu", menu), menu.surface, menu)
-
-    def _connect_to_layout(self, layout: BaseLayout):
-        self._connect_to_parent(("_parent_layout", layout), layout.surface, layout.first_parent_menu)
 
     def get_item_by_id(self, id: str) -> NevuObject | None:
         if id is None:
@@ -405,28 +394,18 @@ class BaseLayout(NevuObject):
     def is_item_floating(self, item: NevuObject) -> bool:
         return item in self.floating_items
 
-    def _on_item_kill(self, item: NevuObject) -> None:
-        pass
-
     def kill_item_by_id(self, id: str):
         item = self.get_item_by_id(id)
         if item:
             self.kill_item(item)
 
     def kill_item(self, item: NevuObject):
-        if item in self._all_items():
-            self._on_item_kill(item)
-            item.kill()
-            self.cached_coordinates = None
-        if item in self.items:
-            self.items.remove(item)
-        elif item in self.floating_items:
-            self.floating_items.remove(item)
+        item.kill()
 
     def _kill_base(self):
         super()._kill_base()
         self._size_rule_parsers.clear()
-        for item in self._all_items():
+        for item in list(self._all_items()):
             item.kill()
         if self._template.content:
             content = self._template.content
@@ -439,16 +418,7 @@ class BaseLayout(NevuObject):
                         item[-1].kill()
         self.items.clear()
         self.floating_items.clear()
-        self.kwargs = None
-        self.first_parent_menu = None
-        if self._parent_menu:
-            menu = self._parent_menu
-            self._parent_menu = None
-            if getattr(menu, "main_layout", None) is self:
-                menu._main_layout_list = []
-                menu.get_param_strict("main_layout").value = None
-        if self._parent_layout:
-            self._parent_layout = None
+        self.kwargs = {}
 
     def turn_off(self, *, recursive=True):
         super().turn_off(recursive=recursive)
@@ -466,3 +436,24 @@ class BaseLayout(NevuObject):
         super()._set_inner_active(value)
         for item in self._all_items():
             item._set_inner_active(value)
+
+    def mark_dirty(self):
+        self.cached_coordinates = None
+
+#NOT CLASS FUNCTIONS
+def _layout_on_item_add(self: BaseLayout, item):
+    self.mark_dirty()
+
+def _layout_on_item_size(self: BaseLayout, item):
+    self.mark_dirty()
+
+def _layout_on_item_kill(self: BaseLayout, item):
+    self.mark_dirty()
+    if item in self.items:
+        self.items.remove(item)
+    elif item in self.floating_items:
+        self.floating_items.remove(item)
+
+def _layout_on_self_added(self: BaseLayout, parent):
+    self.cached_coordinates = None
+    self._regenerate_coordinates()
