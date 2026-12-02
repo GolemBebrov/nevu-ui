@@ -1,8 +1,6 @@
-# distutils: language = c++
+# distutils: language = c
 
 from nevu_ui.cython.vector2.vector2 cimport Vector2, nv_vector2_t
-from nevu_ui.cython.raylib_shader.raylib_shader cimport RaylibShader
-from libcpp.vector cimport vector
 from nevu_ui.cython.rect.rect cimport Rect
 ctypedef struct Vector4:
     float x
@@ -22,6 +20,15 @@ cdef struct RenderTexture2D:
     Texture2D texture
     Texture2D depth
 
+cdef class RaylibShader:
+    cdef unsigned int id
+    cdef int* locs
+
+    @staticmethod
+    cdef RaylibShader c_create_from_code(str vertex_shader, str fragment_shader)
+
+
+cdef inline RaylibShader _get_nv_shader(object py_shader)
 cdef Texture2D get_c_texture(object py_tex)
 cdef void begin_texture_mode_raw(RenderTexture2D target)
 cpdef void draw_texture_pro(object texture, tuple source_rec, tuple dest_rec, tuple origin, float rotation, tuple color)
@@ -45,7 +52,7 @@ cpdef void set_nvshader_value_vec2_nvvec(RaylibShader shader, int loc_index, Vec
 cpdef void set_nvshader_value_vec2_tuple(RaylibShader shader, int loc_index, tuple value)
 cpdef void begin_drawing()
 cpdef void end_drawing()
-cpdef void set_nvshader_value_float_v(RaylibShader shader, int loc_index, vector[float] values)
-cpdef void set_nvshader_value_vec4_v(RaylibShader shader, int loc_index, vector[Vector4] values)
+cdef void c_set_nvshader_value_float_v(RaylibShader shader, int loc_index, const float* values, int count)
+cdef void c_set_nvshader_value_vec4_v(RaylibShader shader, int loc_index, const Vector4* values, int count)
 cpdef void set_nvshader_value_int(RaylibShader shader, int loc_index, int value)
 cdef void c_draw_texture_maxopt(Texture2D texture, nv_vector2_t pos, bint flip) noexcept

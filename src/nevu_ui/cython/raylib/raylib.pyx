@@ -1,4 +1,4 @@
-# distutils: language = c++
+# distutils: language = c
 # cython: language_level=3
 # cython: boundscheck=False
 # cython: wraparound=False
@@ -7,14 +7,15 @@
 # cython: initializedcheck=False
 
 from libc.stdint cimport uintptr_t
+import nevu_ui.core.modules as md
 from cpython.object cimport PyObject
 from cpython.tuple cimport PyTuple_GET_ITEM, PyTuple_GET_SIZE
 from nevu_ui.cython.vector2.vector2 cimport Vector2 as NvVector2, nv_vector2_t
 from nevu_ui.cython.rect.rect cimport Rect
-from nevu_ui.cython.raylib_shader.raylib_shader cimport RaylibShader
-from libcpp.vector cimport vector
-from libcpp cimport bool
 from libc.math cimport roundf
+
+cdef extern from "<stdbool.h>":
+    ctypedef bint c_bool "bool"
 
 cdef extern from "Python.h":
     float PyFloat_AsDouble(PyObject* obj) nogil
@@ -45,6 +46,32 @@ ctypedef struct Shader:
     unsigned int id
     int* locs
 
+cdef RaylibShader _get_nv_shader(object py_shader):
+    cdef RaylibShader nv_shader = RaylibShader()
+    nv_shader.id = py_shader.id
+
+    cdef uintptr_t addr = <uintptr_t>int(md.rl.ffi.cast("uintptr_t", py_shader.locs))
+    nv_shader.locs = <int*>addr
+    return nv_shader
+
+cdef class RaylibShader:
+    @staticmethod
+    cdef RaylibShader c_create_from_code(str vertex_shader, str fragment_shader):
+        cdef object pyray_shader = md.rl.load_shader_from_memory(vertex_shader, fragment_shader)
+        return _get_nv_shader(pyray_shader)
+
+    @staticmethod
+    def create_from_code(str vertex_shader, str fragment_shader):
+        return RaylibShader.c_create_from_code(vertex_shader, fragment_shader)
+
+    def __enter__(self):
+        begin_nvshader_mode(self)
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        end_shader_mode()
+
+
 ctypedef void (*DrawTextureRec_ptr)(Texture2D texture, Rectangle source, _Vector2 position, Color tint) noexcept
 ctypedef void (*DrawTexturePro_ptr)(Texture2D texture, Rectangle source, Rectangle dest, _Vector2 origin, float rotation, Color tint) noexcept
 ctypedef void (*BeginBlendMode_ptr)(int mode) noexcept
@@ -60,17 +87,17 @@ ctypedef int (*GetShaderLocation_ptr)(Shader shader, const char* uniformName)
 ctypedef void (*BeginDrawing_ptr)()
 ctypedef void (*EndDrawing_ptr)()
 
-ctypedef bool (*IsMouseButtonPressed_ptr)(int button) noexcept
-ctypedef bool (*IsMouseButtonDown_ptr)(int button) noexcept
-ctypedef bool (*IsMouseButtonUp_ptr)(int button) noexcept
+ctypedef c_bool (*IsMouseButtonPressed_ptr)(int button) noexcept
+ctypedef c_bool (*IsMouseButtonDown_ptr)(int button) noexcept
+ctypedef c_bool (*IsMouseButtonUp_ptr)(int button) noexcept
 ctypedef _Vector2 (*GetMousePosition_ptr)() noexcept
 ctypedef _Vector2 (*GetMouseWheelMoveV_ptr)() noexcept
-ctypedef bool (*IsKeyPressed_ptr)(int key) noexcept
-ctypedef bool (*IsKeyDown_ptr)(int key) noexcept
-ctypedef bool (*IsKeyUp_ptr)(int key) noexcept
+ctypedef c_bool (*IsKeyPressed_ptr)(int key) noexcept
+ctypedef c_bool (*IsKeyDown_ptr)(int key) noexcept
+ctypedef c_bool (*IsKeyUp_ptr)(int key) noexcept
 ctypedef int (*GetCharPressed_ptr)() noexcept
-ctypedef bool (*WindowShouldClose_ptr)() noexcept
-ctypedef bool (*IsWindowResized_ptr)() noexcept
+ctypedef c_bool (*WindowShouldClose_ptr)() noexcept
+ctypedef c_bool (*IsWindowResized_ptr)() noexcept
 ctypedef int (*GetScreenWidth_ptr)() noexcept
 ctypedef int (*GetScreenHeight_ptr)() noexcept
 ctypedef void (*SetTargetFPS_ptr)(int fps) noexcept
@@ -290,7 +317,7 @@ cdef inline _Vector2 nv_vector2_t_to_vector2(nv_vector2_t pos) noexcept:
     result.y = roundf(<float>pos.y)
     return result
 
-cdef inline void c_draw_texture_maxopt(Texture2D texture, nv_vector2_t pos, bint flip) noexcept:
+cdef void c_draw_texture_maxopt(Texture2D texture, nv_vector2_t pos, bint flip) noexcept:
     cdef float h = texture.height
 
     if flip: h = -h
@@ -389,15 +416,15 @@ cpdef void set_nvshader_value_vec4_tuple(RaylibShader shader, int loc_index, tup
     set_fval_from_tuple4(f_val, value)
     _c_SetShaderValue(c_shader, loc_index, <const void*>f_val, 3)
 
-cpdef void set_nvshader_value_vec4_v(RaylibShader shader, int loc_index, vector[Vector4] values):
+cdef void c_set_nvshader_value_vec4_v(RaylibShader shader, int loc_index, const Vector4* values, int count):
     cdef Shader c_shader = _get_c_shader_from_nvshader(shader)
-    if not values.empty():
-        _c_SetShaderValueV(c_shader, loc_index, <const void*>&values[0], 3, <int>values.size())
+    if count > 0 and values != NULL:
+        _c_SetShaderValueV(c_shader, loc_index, <const void*>values, 3, count)
 
-cpdef void set_nvshader_value_float_v(RaylibShader shader, int loc_index, vector[float] values):
+cdef void c_set_nvshader_value_float_v(RaylibShader shader, int loc_index, const float* values, int count):
     cdef Shader c_shader = _get_c_shader_from_nvshader(shader)
-    if not values.empty():
-        _c_SetShaderValueV(c_shader, loc_index, <const void*>&values[0], 0, <int>values.size())
+    if count > 0 and values != NULL:
+        _c_SetShaderValueV(c_shader, loc_index, <const void*>values, 0, count)
 
 cpdef void set_nvshader_value_float(RaylibShader shader, int loc_index, float value):
     cdef Shader c_shader = _get_c_shader_from_nvshader(shader)
