@@ -1,4 +1,4 @@
-# distutils: language = c++
+# distutils: language = c
 # cython: language_level=3
 # cython: boundscheck=False
 # cython: wraparound=False
@@ -9,7 +9,7 @@
 import cython
 cimport cython
 from nevu_ui.cython.callbacks.callbacks cimport Callbacks
-from nevu_ui.core.enums import BindType
+from nevu_ui.core.enums import Bind
 from nevu_ui.core.state import nevu_state
 from cpython.list cimport PyList_GET_SIZE, PyList_GET_ITEM
 from nevu_ui.cython.surface.surface cimport _NvSurfRaylib
@@ -73,7 +73,7 @@ cpdef void check_moved(NevuCobject nevuobject):
 cdef object _pos_type = AnimType.Position
 
 cdef inline Vector2 c_get_absolute_coordinates(NevuCobject layout, NevuCobject item):
-    return item.coordinates._add((<NevuCobject><void*>layout.first_parent_menu).absolute_coordinates)
+    return item.coordinates._add((<NevuCobject><void*>layout._context.menu).absolute_coordinates)
 
 def get_absolute_coordinates(NevuCobject layout not None, NevuCobject item not None):
     return c_get_absolute_coordinates(layout, item)
@@ -133,8 +133,12 @@ cdef inline void c_update_items(
 ctypedef void (*DrawFuncPtr)(NevuCobject, NevuCobject, Vector2)
 
 cdef inline void draw_item_pygame(NevuCobject layout, NevuCobject item, Vector2 coordinates):
-    if not layout.surface: return
-    layout.surface.blit(item.surface, coordinates.to_tuple()) #type: ignore
+    cdef object target_surf = layout.surface
+    if target_surf is None and layout._context is not None and layout._context.menu is not None:
+        target_surf = layout._context.menu.surface
+    if not target_surf:
+        return
+    target_surf.blit(item.surface, coordinates.to_tuple())
 
 cdef inline void draw_item_raylib(NevuCobject layout, NevuCobject item, Vector2 coordinates):
     c_draw_texture_maxopt(<Texture2D>(<_NvSurfRaylib>(item.surface).c_native_texture), coordinates.data, True)
@@ -252,7 +256,7 @@ cpdef void predraw_raylib_widgets(
         item = <NevuCobject><void*>PyList_GET_ITEM(items, i)
         if item._visible and not item._wait_mode and not item._dead:
             if item.node_type == 1:
-                item._rl_predraw_widgets()
+                item._raylib_predraw()
             else:
                 if item._changed:
                     item.draw()
@@ -333,10 +337,10 @@ cdef inline void c_manager_main_loop_main(self):
     w_draw_overlay = self.window.draw_overlay
     cdef bint callbacks_available
     cdef str bind_update, bind_before_update, bind_draw, bind_before_draw
-    bind_update = BindType.Update.value
-    bind_before_update = BindType.BeforeUpdate.value
-    bind_draw = BindType.Draw.value
-    bind_before_draw = BindType.BeforeDraw.value
+    bind_update = Bind.Update.value
+    bind_before_update = Bind.BeforeUpdate.value
+    bind_draw = Bind.Draw.value
+    bind_before_draw = Bind.BeforeDraw.value
 
     on_update = self.on_update
     on_draw = self.on_draw

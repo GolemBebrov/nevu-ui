@@ -4,12 +4,12 @@ import numpy as np
 
 import nevu_ui.core.modules as md
 from nevu_ui.core import (
-    Annotations,
     GradientConfig,
     GradientType,
     LinearSide,
     RadialPosition,
 )
+from nevu_ui.core.annotations import RGBLike
 from nevu_ui.presentation import color as nv_color
 
 _gradient_invert_dict = {
@@ -43,7 +43,7 @@ _gradient_radial_value_dict = {
 class GradientPygame:
     def __init__(
         self,
-        colors: list[Annotations.rgb_like_color | tuple[Annotations.rgb_like_color, float]],
+        colors: list[RGBLike | tuple[RGBLike, float]],
         direction: GradientConfig | tuple[float, float] | list[float] = LinearSide.Right,
         transparency=None,
     ):

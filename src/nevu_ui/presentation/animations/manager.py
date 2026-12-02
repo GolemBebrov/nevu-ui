@@ -1,13 +1,12 @@
 from collections.abc import Callable
 from typing import Any
 
-from nevu_ui.core.enums import AnimType, BindType
+from nevu_ui.core.enums import AnimType, Bind
 from . import (
     Animation,
     AnimationQueue,
     ColorAnimation,
     FloatAnimation,
-    TupleAnimation,
     Vector2Animation,
 )
 
@@ -34,16 +33,16 @@ class AnimationManager:
 
     def __init__(
         self,
-        animations: dict[BindType | str, dict[AnimType | str, Animation]] | None = None,
+        animations: dict[Bind | str, dict[AnimType | str, Animation]] | None = None,
         warn: bool = True,
     ):
-        self._animations_pool: dict[BindType | str, dict[AnimType | str, Animation]] = animations or {}
+        self._animations_pool: dict[Bind | str, dict[AnimType | str, Animation]] = animations or {}
         self._animation_results: dict[AnimType | str, Any] = {}
         self._running_animations: list[tuple[AnimType | str, Animation]] = []
         self._updated_keys: set[AnimType | str] = set()
         self._warn = warn
 
-    def call(self, bind_type: BindType | str):
+    def call(self, bind_type: Bind | str):
         if not (anim_dict := self._animations_pool.get(bind_type)):
             return
         for anim_type, animation in anim_dict.items():
@@ -117,7 +116,7 @@ class AnimationManager:
 
     def bind(
         self,
-        bind_type: BindType | str,
+        bind_type: Bind | str,
         anim_type: AnimType | str,
         animation: Animation,
     ):
@@ -133,10 +132,10 @@ class AnimationManager:
             )
         self._animations_pool[bind_type][anim_type] = animation
 
-    def clear_binds(self, bind_type: BindType | str):
+    def clear_binds(self, bind_type: Bind | str):
         self._animations_pool.pop(bind_type, None)
 
-    def has_animations(self, bind_type: BindType | str) -> bool:
+    def has_animations(self, bind_type: Bind | str) -> bool:
         return bind_type in self._animations_pool
 
     def was_updated(self, *anim_types: AnimType | str) -> bool:
@@ -151,7 +150,7 @@ class AnimationManager:
         return self._animation_results.get(anim_type, default)
 
     def get_animation(
-        self, bind_type: BindType | str, anim_type: AnimType | str
+        self, bind_type: Bind | str, anim_type: AnimType | str
     ) -> Animation:
         try:
             return self._animations_pool[bind_type][anim_type]

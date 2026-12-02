@@ -1,7 +1,7 @@
 # distutils: language = c++
 
 from nevu_ui.cython.vector2.vector2 cimport Vector2
-from nevu_ui.cython.raylib_shader.raylib_shader cimport RaylibShader
+from nevu_ui.cython.raylib.raylib cimport RaylibShader
 import nevu_ui.core.modules as md
 from nevu_ui.assets.shader import ShaderLibrary
 from nevu_ui.core import GradientType, LinearSide, RadialPosition
@@ -15,8 +15,8 @@ from nevu_ui.cython.raylib.raylib cimport (
     draw_texture_pro,
     set_nvshader_value_float,
     get_nvshader_location,
-    set_nvshader_value_vec4_v,
-    set_nvshader_value_float_v,
+    c_set_nvshader_value_vec4_v,
+    c_set_nvshader_value_float_v,
     set_nvshader_value_int,
     set_nvshader_value_vec2_nvvec,
     Vector4,
@@ -217,8 +217,8 @@ cdef class GradientRaylib:
         set_nvshader_value_vec2_nvvec(_SHARED_SHADER, _LOC_CENTER, self._center)
         set_nvshader_value_int(_SHARED_SHADER, _LOC_COUNT, <int>self._colors.size())
         set_nvshader_value_float(_SHARED_SHADER, _LOC_ALPHA, self._transparency / 255.0)
-        set_nvshader_value_vec4_v(_SHARED_SHADER, _LOC_COLORS, self._colors)
-        set_nvshader_value_float_v(_SHARED_SHADER, _LOC_STOPS, self._stops)
+        c_set_nvshader_value_vec4_v(_SHARED_SHADER, _LOC_COLORS, &self._colors[0] if not self._colors.empty() else NULL, <int>self._colors.size())
+        c_set_nvshader_value_float_v(_SHARED_SHADER, _LOC_STOPS, &self._stops[0] if not self._stops.empty() else NULL, <int>self._stops.size())
         set_nvshader_value_vec2_nvvec(_SHARED_SHADER, _LOC_SIZE, size)
 
         cdef _NvSurfRaylib target = _NvSurfRaylib(size)
@@ -354,8 +354,8 @@ cdef class ClickGradient(GradientRaylib):
         set_nvshader_value_vec2_tuple(_SHARED_SHADER, _LOC_CENTER, (self._center.x, self._center.y))
         set_nvshader_value_int(_SHARED_SHADER, _LOC_COUNT, <int>self._colors.size())
         set_nvshader_value_float(_SHARED_SHADER, _LOC_ALPHA, alpha_val)
-        set_nvshader_value_vec4_v(_SHARED_SHADER, _LOC_COLORS, self._colors)
-        set_nvshader_value_float_v(_SHARED_SHADER, _LOC_STOPS, self._stops)
+        c_set_nvshader_value_vec4_v(_SHARED_SHADER, _LOC_COLORS, &self._colors[0] if not self._colors.empty() else NULL, <int>self._colors.size())
+        c_set_nvshader_value_float_v(_SHARED_SHADER, _LOC_STOPS, &self._stops[0] if not self._stops.empty() else NULL, <int>self._stops.size())
         set_nvshader_value_vec2_nvvec(_SHARED_SHADER, _LOC_SIZE, size)
 
         begin_nvshader_mode(_SHARED_SHADER)

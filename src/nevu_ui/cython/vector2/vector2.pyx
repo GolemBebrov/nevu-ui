@@ -5,6 +5,7 @@ from cpython.tuple cimport PyTuple_GET_ITEM
 
 @cython.freelist(1000)
 @cython.final
+@cython.no_gc
 cdef class Vector2:
     @property
     def x(self) -> float:
@@ -297,3 +298,11 @@ cdef class Vector2:
 
     def dot(self, Vector2 other):
         return nv_vector2_dot(self.data, other.data)
+
+@cython.binding(False)
+@cython.always_allow_keywords(False)
+def new_vector2(double x, double y):
+    cdef Vector2 vec = Vector2.__new__(Vector2)
+    vec.data.x = x
+    vec.data.y = y
+    return vec

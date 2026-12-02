@@ -7,11 +7,10 @@ from nevu_ui.core.enums import Backend, OvItemType
 from nevu_ui.core.state import nevu_state
 from nevu_ui.cython import Vector2
 
-
 class OverlayManager:
-    SurfaceType = Any
-    PipelineItem = tuple[SurfaceType, Vector2, int | float, OvItemType]
-    layer_type = float | int
+    type SurfaceType = Surface
+    type PipelineItem = tuple[SurfaceType, Vector2, int | float, OvItemType]
+    type layer_type = float | int
 
     def __init__(self):
         self.pipeline: dict[str, OverlayManager.PipelineItem] = {}
@@ -40,7 +39,9 @@ class OverlayManager:
 
     def add_element(self, name, surface: Surface, coordinates: Vector2, layer: layer_type = 0):
         if nevu_state.window.renderer_type.raylib:
-            md.rl.set_texture_filter(surface.native.texture, md.rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
+            rl = md.rl
+            rl.set_texture_filter(surface.native.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
+            rl.set_texture_wrap(surface.native.texture, rl.TextureWrap.TEXTURE_WRAP_CLAMP)
         self.pipeline[name] = (surface, coordinates, layer, OvItemType.Texture)
         self.mark_all()
 
@@ -72,7 +73,9 @@ class OverlayManager:
     ):
         if self.has_element(name):
             if nevu_state.window.renderer_type.raylib:
-                md.rl.set_texture_filter(surface.native.texture, md.rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
+                rl = md.rl
+                rl.set_texture_filter(surface.native.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
+                rl.set_texture_wrap(surface.native.texture, rl.TextureWrap.TEXTURE_WRAP_CLAMP)
             self.pipeline[name] = (
                 surface,
                 coordinates,
@@ -218,9 +221,8 @@ class OverlayManager:
         if nevu_state.window.renderer_type.raylib:
             surface.clear((0, 0, 0, 0))
             rl = md.rl
-            rl.set_texture_filter(
-                surface.native.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR
-            )
+            rl.set_texture_filter(surface.native.texture, rl.TextureFilter.TEXTURE_FILTER_BILINEAR)
+            rl.set_texture_wrap(surface.native.texture, rl.TextureWrap.TEXTURE_WRAP_CLAMP)
         return surface
 
     def get_result(self, size):

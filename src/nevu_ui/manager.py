@@ -1,8 +1,8 @@
 import sys
 
+from nevu_ui.core.annotations import RGBLike
 import nevu_ui.core.modules as md
 from nevu_ui.components.layouts.menu import Menu
-from nevu_ui.core.annotations import Annotations
 from nevu_ui.cython.callbacks.callbacks import Callbacks
 from nevu_ui.cython.logic.logic import (
     _manager_main_loop_main,
@@ -39,7 +39,7 @@ class Manager:
         callbacks: Callbacks | dict | None = None,
         force_quit: bool = True,
         draw_overlay: bool = True,
-        background_color: Annotations.rgb_like_color | None = None,
+        background_color: RGBLike | None = None,
         fps: int = 60,
     ):
         self._window = window
@@ -120,11 +120,11 @@ class Manager:
         return menu in self.menus
 
     @property
-    def background(self) -> Annotations.rgb_like_color:
+    def background(self) -> RGBLike:
         return self._background
 
     @background.setter
-    def background(self, color: Annotations.rgb_like_color):
+    def background(self, color: RGBLike):
         self._background = color
 
     @property

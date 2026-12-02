@@ -10,7 +10,6 @@ cimport cython
 
 import nevu_ui.core.modules as md
 from nevu_ui.assets.font import FontLibrary
-from nevu_ui.core.annotations import Annotations
 from nevu_ui.core.state import nevu_state
 from nevu_ui.presentation import color as nv_color
 
@@ -82,7 +81,6 @@ cdef class _FontBase:
 
 cdef class _FontRaylib(_FontBase):
     def __init__(self, int size, str path = FontLibrary.InterRegular):
-        Annotations.window_check()
         if md.rl is None:
             raise RuntimeError("raylib module is not initialized")
         if size <= 0:
@@ -244,7 +242,6 @@ class _FontMeta(type):
 
 class Font(_FontBase, metaclass=_FontMeta):
     def __new__(cls, *args, **kwargs):
-        Annotations.window_check()
         rtype = nevu_state.window.renderer_type
 
         if rtype.raylib:

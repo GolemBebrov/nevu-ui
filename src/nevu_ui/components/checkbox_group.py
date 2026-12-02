@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from nevu_ui.components.widgets import CheckBox
-from nevu_ui.core.enums import BindType
+from nevu_ui.core.enums import Bind
 
 
 class CheckBoxGroup:
@@ -50,11 +50,11 @@ class CheckBoxGroup:
         if checkbox in self._content:
             return
         checkbox._system_callbacks.bind(
-            BindType.Click,
+            Bind.Click,
             self._on_toggle_single_wrapper if self.single_select else self._on_toggle_multiple_wrapper,
             weak=True,
         )
-        checkbox._system_callbacks.bind(BindType.BeforeCopy, self._on_checkbox_copy, weak=True)
+        checkbox._system_callbacks.bind(Bind.BeforeCopy, self._on_checkbox_copy, weak=True)
         self._sub_add(checkbox)
 
     def _on_checkbox_copy(self, original: CheckBox, clone: CheckBox):

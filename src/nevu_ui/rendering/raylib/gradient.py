@@ -1,7 +1,8 @@
 from collections.abc import Callable
 from typing import Any
 
-from nevu_ui.core import Annotations, GradientConfig, LinearSide, RadialPosition
+from nevu_ui.core import GradientConfig, LinearSide, RadialPosition
+from nevu_ui.core.annotations import RGBA
 from nevu_ui.core.enums import GradientType
 from nevu_ui.cython.raylib_gradient.raylib_gradient import ClickGradient, GradientRaylib
 from nevu_ui.cython.vector2 import Vector2
@@ -23,8 +24,8 @@ def animated_slot(
     return (start, end, time, easing_func)
 
 
-anim_slot = tuple[Any, Any, int, Callable]
-anim_color_slot = tuple[Annotations.rgba_color, Annotations.rgba_color, int, Callable]
+type AnimSlot = tuple[Any, Any, int, Callable]
+type AnimColorSlot = tuple[RGBA, RGBA, int, Callable]
 
 _base_text = "__reserved_"
 
@@ -45,11 +46,11 @@ class AnimatedGradient(GradientRaylib):
 
     def __init__(
         self,
-        colors: anim_color_slot,
+        colors: AnimColorSlot,
         direction: GradientConfig | tuple[float, float] | float | GradientType | None = None,
-        angle: anim_slot | None = None,
-        center: anim_slot | None = None,
-        transparency: anim_slot | None = None,
+        angle: AnimSlot | None = None,
+        center: AnimSlot | None = None,
+        transparency: AnimSlot | None = None,
     ):
         start = 0
         end = 1

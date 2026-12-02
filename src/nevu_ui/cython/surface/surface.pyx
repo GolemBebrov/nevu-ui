@@ -14,7 +14,7 @@ from libc.string cimport memcpy, memset
 from cpython.object cimport PyObject
 import numpy as np
 import nevu_ui.core.modules as md
-from nevu_ui.core.annotations import Annotations
+from nevu_ui.core.annotations import DestLike
 from nevu_ui.cython.vector2.vector2 cimport Vector2, nv_vector2_t, nv_vector2_new
 from nevu_ui.core.state import nevu_state
 from nevu_ui.presentation import color
@@ -149,7 +149,7 @@ cdef class _NvSurfBase:
     cdef void on_begin(self): ...
     cdef void on_end(self): ...
 
-    def __init__(self, size: Annotations.dest_like_v):
+    def __init__(self, size: DestLike):
         raise NotImplementedError
 
     def __enter__(self) -> _NvSurfBase:
@@ -172,7 +172,7 @@ cdef class _NvSurfBase:
             _active_context = None
             self.on_end()
 
-    cpdef void blit(self, object source, dest: Annotations.dest_like_v):
+    cpdef void blit(self, object source, dest: DestLike):
         raise NotImplementedError
 
     cpdef void clear(self, object color):
@@ -234,7 +234,7 @@ cdef class _NvSurfRaylib(_NvSurfBase):
         if not ctx_active:
             self.on_end()
 
-    cpdef void blit(self, object source, dest: Annotations.dest_like_v):
+    cpdef void blit(self, object source, dest: DestLike):
         if source is None:
             raise TypeError("blit() source must be a Surface, not None")
 
@@ -282,9 +282,8 @@ cdef class _NvSurfRaylib(_NvSurfBase):
             self.on_end()
             end_blend_mode()
 
-    def __init__(self, size: Annotations.dest_like_v):
+    def __init__(self, size: DestLike):
         global _TYPE_RENDER_TEXTURE, _TYPE_TEXTURE, _PTR_RENDER_TEXTURE, _PTR_TEXTURE, _CDATA_BASE, _rl_types_inited
-        Annotations.window_check()
         _ensure_rl_types()
         self._native = md.rl.load_render_texture(int(size[0]), int(size[1]))
 
@@ -330,7 +329,7 @@ cdef class _NvSurfPygame(_NvSurfBase):
     cdef void on_begin(self): pass
     cdef void on_end(self): pass
 
-    def __init__(self, size: Annotations.dest_like_v, bint use_pure_copy = False):
+    def __init__(self, size: DestLike, bint use_pure_copy = False):
         cdef int w, h
         if type(size) is Vector2:
             w = <int>(<Vector2>size).x
@@ -391,7 +390,7 @@ cdef class _NvSurfPygame(_NvSurfBase):
         else:
             self._native.fill(tuple(color))
 
-    cpdef void blit(self, object source, dest: Annotations.dest_like_v):
+    cpdef void blit(self, object source, dest: DestLike):
         cdef _NvSurfPygame src
         cdef int dx, dy
 
@@ -463,7 +462,6 @@ class _SurfaceMeta(type):
 
 class Surface(_NvSurfBase, metaclass=_SurfaceMeta):
     def __new__(cls, *args, **kwargs):
-        Annotations.window_check()
         rtype = nevu_state.window.renderer_type
 
         if rtype.raylib:

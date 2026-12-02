@@ -1,5 +1,5 @@
 import nevu_ui.core.modules as md
-from nevu_ui.core import Annotations
+from nevu_ui.core.annotations import RectLike, RGBA
 from nevu_ui.presentation import color
 from nevu_ui.assets.shader import ShaderLibrary
 from nevu_ui.cython.rect.rect cimport Rect
@@ -21,7 +21,7 @@ from nevu_ui.cython.raylib.raylib cimport (
     set_nvshader_value_vec4_tuple,
     set_nvshader_value_vec2_tuple
 )
-from nevu_ui.cython.raylib_shader.raylib_shader cimport RaylibShader
+from nevu_ui.cython.raylib.raylib cimport RaylibShader
 
 cdef bint window_renderer_created = False
 cdef tuple fill_color = color.White
@@ -40,7 +40,7 @@ cdef class WindowRendererBase:
     def set_title(self, title: str): ...
     def begin_frame(self): ...
     def end_frame(self): ...
-    def clear(self, color: Annotations.rgba_color): ...
+    def clear(self, color: RGBA): ...
     def get_size_tuple(self) -> tuple[int, int]: ...
     def get_size_nvvec(self) -> Vector2: ...
     @property
@@ -269,7 +269,7 @@ cdef class WindowRendererRaylib:
         h = -source.height if flip else source.height
         c_draw_texture_rec(source, (0,0, source.width, h), dest, color)
 
-    cpdef blit_rect_pro(self, source, tuple dest, bint flip = True, tuple color = color.White, double angle = 0.0, source_rect: Annotations.rect_like | None = None, int mode = 0):
+    cpdef blit_rect_pro(self, source, tuple dest, bint flip = True, tuple color = color.White, double angle = 0.0, source_rect: RectLike | None = None, int mode = 0):
         if source_rect: source_rec = source_rect
         elif flip: source_rec = (0, 0, source.width, -source.height)
         else: source_rec = (0, 0, source.width, source.height)
@@ -277,7 +277,7 @@ cdef class WindowRendererRaylib:
         c_draw_texture_pro(source, <tuple>source_rec, dest, (0,0), angle, color)
         end_blend_mode()
 
-    cpdef blit_rect_vec(self, source, tuple coordinates, bint flip = True, tuple color = color.White, source_rect: Annotations.rect_like | None = None, int mode = 0):
+    cpdef blit_rect_vec(self, source, tuple coordinates, bint flip = True, tuple color = color.White, source_rect: RectLike | None = None, int mode = 0):
         if source_rect: source_rec = source_rect
         elif flip: source_rec = (0, 0, source.width, -source.height)
         else: source_rec = (0, 0, source.width, source.height)

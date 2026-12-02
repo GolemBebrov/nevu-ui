@@ -13,7 +13,15 @@ import colorsys
 import random
 from typing import Any, TypeGuard
 
-from nevu_ui.core import Annotations
+from nevu_ui.core.annotations import (
+    RGB,
+    RGBA,
+    RGBLike,
+    HSL,
+    HSLA,
+    HSLLike,
+    AnyColor
+)
 
 AliceBlue = (240, 248, 255, 255)
 AntiqueWhite = (250, 235, 215, 255)
@@ -168,7 +176,7 @@ WhiteSmoke = (245, 245, 245, 255)
 Yellow = (255, 255, 0, 255)
 YellowGreen = (154, 205, 50, 255)
 
-def is_rgb(color: Any) -> TypeGuard[Annotations.rgb_color]:
+def is_rgb(color: Any) -> TypeGuard[RGB]:
     """Checks color for having RGB format.
     examples:
         * (255, 100, 25) -> True
@@ -179,7 +187,7 @@ def is_rgb(color: Any) -> TypeGuard[Annotations.rgb_color]:
         return False
     return all(isinstance(it, int) and 0 <= it <= 255 for it in color)
 
-def is_rgba(color: Any) -> TypeGuard[Annotations.rgba_color]:
+def is_rgba(color: Any) -> TypeGuard[RGBA]:
     """Checks color for having RGBA format.
     examples:
         * (255, 0, 25, 14) -> True
@@ -190,7 +198,7 @@ def is_rgba(color: Any) -> TypeGuard[Annotations.rgba_color]:
         return False
     return all(isinstance(it, int) and 0 <= it <= 255 for it in color)
 
-def is_rgb_like(color: Any) -> TypeGuard[Annotations.rgb_like_color]:
+def is_rgb_like(color: Any) -> TypeGuard[RGBLike]:
     """Checks color for having RGB or RGBA formats.
     examples:
         * (255, 0, 25) -> True
@@ -200,7 +208,7 @@ def is_rgb_like(color: Any) -> TypeGuard[Annotations.rgb_like_color]:
     """
     return is_rgb(color) or is_rgba(color)
 
-def is_hsl(color: Any) -> TypeGuard[Annotations.hsl_color]:
+def is_hsl(color: Any) -> TypeGuard[HSL]:
     """Checks color for having HSL format.
     examples:
         * (0.5, 0.3, 0.7) -> True
@@ -211,7 +219,7 @@ def is_hsl(color: Any) -> TypeGuard[Annotations.hsl_color]:
         return False
     return all(isinstance(c, float) and 0 <= c <= 1 for c in color)
 
-def is_hsla(color: Any) -> TypeGuard[Annotations.hsla_color]:
+def is_hsla(color: Any) -> TypeGuard[HSLA]:
     """Checks color for having HSLA format.
     examples:
         * (0.5, 0.3, 0.7, 1.0) -> True
@@ -222,7 +230,7 @@ def is_hsla(color: Any) -> TypeGuard[Annotations.hsla_color]:
         return False
     return all(isinstance(c, float) and 0 <= c <= 1 for c in color)
 
-def is_hsl_like(color: Any) -> TypeGuard[Annotations.hsl_like_color]:
+def is_hsl_like(color: Any) -> TypeGuard[HSLLike]:
     """Checks color for having HSL or HSLA formats.
     examples:
         * (0.4, 0.6, 0.8) -> True
@@ -231,7 +239,7 @@ def is_hsl_like(color: Any) -> TypeGuard[Annotations.hsl_like_color]:
     """
     return is_hsl(color) or is_hsla(color)
 
-def hsl_like_to_rgb(color: Annotations.hsl_like_color) -> Annotations.rgb_color:
+def hsl_like_to_rgb(color: HSLLike) -> RGB:
     """Converts HSL or HSLA to RGB."""
     if not is_hsl_like(color):
         raise ValueError(f"Invalid HSL color: {color}")
@@ -239,7 +247,7 @@ def hsl_like_to_rgb(color: Annotations.hsl_like_color) -> Annotations.rgb_color:
     red, green, blue = colorsys.hls_to_rgb(hue, lum, sat)
     return (round(red * 255), round(green * 255), round(blue * 255))
 
-def rgb_like_to_hsl(color: Annotations.rgb_like_color) -> Annotations.hsl_color:
+def rgb_like_to_hsl(color: RGBLike) -> HSL:
     """Converts RGB or RGBA to HSL."""
     if not is_rgb_like(color):
         raise ValueError(f"Invalid RGB color: {color}")
@@ -247,7 +255,7 @@ def rgb_like_to_hsl(color: Annotations.rgb_like_color) -> Annotations.hsl_color:
     hue, lum, sat = colorsys.rgb_to_hls(red / 255, green / 255, blue / 255)
     return hue, sat, lum
 
-def invert(color: Annotations.any_color) -> Annotations.any_color:
+def invert(color: AnyColor) -> AnyColor:
     """Inverts RGB like or HSL like colors."""
     if is_rgb_like(color):
         return _invert_rgb(color)
@@ -255,14 +263,14 @@ def invert(color: Annotations.any_color) -> Annotations.any_color:
         return _invert_hsl(color)
     raise ValueError("Invalid color format. color must be RGB like or HSL like.")
 
-def _invert_rgb(color: Annotations.rgb_like_color) -> Annotations.rgb_like_color:
+def _invert_rgb(color: RGBLike) -> RGBLike:
     has_alpha = is_rgba(color)
     result = (255 - color[0], 255 - color[1], 255 - color[2])
     if has_alpha:
         return result[0], result[1], result[2], color[3]
     return result
 
-def _invert_hsl(color: Annotations.hsl_like_color) -> Annotations.hsl_like_color:
+def _invert_hsl(color: HSLLike) -> HSLLike:
     has_alpha = is_hsla(color)
     hue, sat, lum = color[0], color[1], color[2]
     inverted_hue = (hue + 0.5) % 1.0
@@ -272,7 +280,7 @@ def _invert_hsl(color: Annotations.hsl_like_color) -> Annotations.hsl_like_color
         return result[0], result[1], result[2], color[3]
     return result
 
-def lighten(color: Annotations.rgb_like_color, amount: float = 0.2) -> Annotations.rgb_like_color:
+def lighten(color: RGBLike, amount: float = 0.2) -> RGBLike:
     """
     Makes RGB like color lighter by amount.
     amount: from 0.0 to 1.0, 0 means no change and 1 means full white.
@@ -292,7 +300,7 @@ def lighten(color: Annotations.rgb_like_color, amount: float = 0.2) -> Annotatio
         return (*hsl_like_to_rgb((hue, sat, lum)), alpha) #type: ignore
     return hsl_like_to_rgb((hue, sat, lum))
 
-def darken(color: Annotations.rgb_like_color, amount: float = 0.2) -> Annotations.rgb_like_color:
+def darken(color: RGBLike, amount: float = 0.2) -> RGBLike:
     """
     Makes RGB like color darker by amount.
     amount: from 0.0 to 1.0, 0 means no change and 1 means full black.
@@ -312,7 +320,7 @@ def darken(color: Annotations.rgb_like_color, amount: float = 0.2) -> Annotation
         return (*hsl_like_to_rgb((hue, sat, lum)), alpha)  #type: ignore
     return hsl_like_to_rgb((hue, sat, lum))
 
-def random_rgb(red: int | None = None, green: int | None = None, blue: int | None = None) -> Annotations.rgb_color:
+def random_rgb(red: int | None = None, green: int | None = None, blue: int | None = None) -> RGB:
     """Returns an RGB color with specified or random values."""
     red = red if red is not None else random.randint(0, 255)
     green = green if green is not None else random.randint(0, 255)
@@ -322,7 +330,7 @@ def random_rgb(red: int | None = None, green: int | None = None, blue: int | Non
         raise ValueError(f"Incorrect RGB values specified: red={red}, green={green}, blue={blue}")
     return result
 
-def random_rgba(red: int | None = None, green: int | None = None, blue: int | None = None, alpha: int | None = None) -> Annotations.rgba_color:
+def random_rgba(red: int | None = None, green: int | None = None, blue: int | None = None, alpha: int | None = None) -> RGBA:
     """Returns an RGBA color with specified or random values."""
     red = red if red is not None else random.randint(0, 255)
     green = green if green is not None else random.randint(0, 255)
@@ -333,7 +341,7 @@ def random_rgba(red: int | None = None, green: int | None = None, blue: int | No
         raise ValueError(f"Incorrect RGB values specified: red={red}, green={green}, blue={blue}, alpha={alpha}")
     return result
 
-def random_hsl(hue: float | None = None, sat: float | None = None, lum: float | None = None) -> Annotations.hsl_color:
+def random_hsl(hue: float | None = None, sat: float | None = None, lum: float | None = None) -> HSL:
     """Returns an HSL color with specified or random values."""
     hue = hue if hue is not None else random.uniform(0, 1)
     sat = sat if sat is not None else random.uniform(0, 1)
@@ -343,7 +351,7 @@ def random_hsl(hue: float | None = None, sat: float | None = None, lum: float | 
         raise ValueError(f"Incorrect HSL values specified: hue={hue}, sat={sat}, lum={lum}")
     return result
 
-def random_hsla(hue: float | None = None, sat: float | None = None, lum: float | None = None, alpha: float | None = None) -> Annotations.hsla_color:
+def random_hsla(hue: float | None = None, sat: float | None = None, lum: float | None = None, alpha: float | None = None) -> HSLA:
     """Returns an HSLA color with specified or random values."""
     hue = hue if hue is not None else random.uniform(0, 1)
     sat = sat if sat is not None else random.uniform(0, 1)
@@ -354,19 +362,19 @@ def random_hsla(hue: float | None = None, sat: float | None = None, lum: float |
         raise ValueError(f"Incorrect HSLA values specified: hue={hue}, sat={sat}, lum={lum}, alpha={alpha}")
     return result
 
-def set_float_alpha(color: Annotations.rgb_like_color, alpha: float) -> Annotations.rgba_color:
+def set_float_alpha(color: RGBLike, alpha: float) -> RGBA:
     """Sets the alpha of a RGB like color from a float value."""
     if not (0 <= alpha <= 1):
         raise ValueError("Float alpha must be between 0 and 1.")
     return set_alpha(color, round(alpha * 255))
 
-def set_alpha(color: Annotations.rgb_like_color, alpha: int) -> Annotations.rgba_color:
+def set_alpha(color: RGBLike, alpha: int) -> RGBA:
     """Sets the alpha of a RGB like color from an int value."""
     if not (0 <= alpha <= 255):
         raise ValueError("Alpha must be between 0 and 255.")
     return (color[0], color[1], color[2], alpha)
 
-def mix_rgb_like(*colors: Annotations.rgb_like_color) -> Annotations.rgba_color:
+def mix_rgb_like(*colors: RGBLike) -> RGBA:
     """Merges RGB like colors into one RGBA color."""
     if len(colors) == 0:
         raise ValueError("At least one color must be present.")

@@ -161,7 +161,7 @@ class PygameMouse(_BaseMouse):
             if pressed[i]:
                 states[i] = PressType.Fdown if is_up else PressType.Down
             else:
-                states[i] = PressType.Up if is_up else PressType.Still
+                states[i] = PressType.Still if is_up else PressType.Up
 
 @final
 class RaylibMouse(_BaseMouse):
@@ -204,7 +204,7 @@ class RaylibMouse(_BaseMouse):
             if m_btn_down(button):
                 states[i] = PressType.Fdown if is_up else PressType.Down
             else:
-                states[i] = PressType.Up if is_up else PressType.Still
+                states[i] = PressType.Still if is_up else PressType.Up
 
         screen_pos = get_mouse_position()
         pos = self.pos
@@ -220,7 +220,7 @@ def set_mouse(backend: Backend):
 
 @final
 class UnselectedMouse(_BaseMouse):
-    def __init__(self): pass
+    def __init__(self): ...
 
     def select(self, backend: Backend):
         match backend:

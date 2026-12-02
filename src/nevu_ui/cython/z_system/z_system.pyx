@@ -1,4 +1,4 @@
-# distutils: language = c++
+# distutils: language = c
 # cython: language_level=3
 # cython: boundscheck=False
 # cython: wraparound=False
@@ -15,7 +15,7 @@ import nevu_ui.core.modules as md
 from nevu_ui.cython.vector2.vector2 cimport Vector2
 from nevu_ui.cython.rect.rect cimport Rect
 from nevu_ui.cython.nevucobject.nevucobject cimport NevuCobject
-from nevu_ui.core.enums import BindType
+from nevu_ui.core.enums import Bind
 
 np.import_array()
 
@@ -288,7 +288,7 @@ cdef class ZSystem:
             if any_wheel and candidate_req.on_scroll_func is not None:
                 func = candidate_req.on_scroll_func()
                 if func is not None:
-                    func(BindType.Scroll, wheel_down)
+                    func(Bind.Scroll, wheel_down)
 
             return candidate_req
         return None

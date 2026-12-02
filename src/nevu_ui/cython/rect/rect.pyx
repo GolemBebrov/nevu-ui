@@ -1,4 +1,4 @@
-# distutils: language = c++
+# distutils: language = c
 # cython: language_level=3
 # cython: boundscheck=False
 # cython: wraparound=False
@@ -97,8 +97,8 @@ cdef class Rect:
             if isinstance(args[0], int | float):
                 self.x = args[0]
                 self.y = args[1]
-                self.w = 0.0 #type: ignore
-                self.h = 0.0 #type: ignore
+                self.w = 0.0
+                self.h = 0.0
             elif isinstance(args[0], Vector2):
                 self.x = args[0].x
                 self.y = args[0].y
@@ -138,25 +138,25 @@ cdef class Rect:
             raise IndexError("Rect index out of range")
 
     def __imul__(self, Rect other):
-        return self._imul(other) #type: ignore
+        return self._imul(other)
 
     def __isub__(self, Rect other):
-        return self._isub(other) #type: ignore
+        return self._isub(other)
 
     def __iadd__(self, Rect other):
-        return self._iadd(other) #type: ignore
+        return self._iadd(other)
 
     def __add__(self, Rect other):
-        return self._add(other) #type: ignore
+        return self._add(other)
 
     def __sub__(self, Rect other):
-        return self._sub(other) #type: ignore
+        return self._sub(other)
 
     def __mul__(self, other):
         if isinstance(other, Rect):
-            return self._mul_rect(other) #type: ignore
+            return self._mul_rect(other)
         elif isinstance(other, (int, float)):
-            return self._mul_scalar(other) #type: ignore
+            return self._mul_scalar(other)
         else:
             return NotImplemented
 

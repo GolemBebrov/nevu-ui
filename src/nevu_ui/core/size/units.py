@@ -48,7 +48,7 @@ _all_gcx_units = {gc, gcw, gch, cgc, cgcw, cgch}
 screen_full = (100 % vw, 100 % vh)
 screen_half = (50 % vw, 50 % vh)
 full_grid_cell = (100 % gcw, 100 % gch)
-hald_grid_cell = (50 % gcw, 50 % gch)
+half_grid_cell = (50 % gcw, 50 % gch)
 fill_all = (100 % fillw, 100 % fillh)
 fill_half = (50 % fillw, 50 % fillh)
 
@@ -84,7 +84,7 @@ __all__ = [
     "screen_full",
     "screen_half",
     "full_grid_cell",
-    "hald_grid_cell",
+    "half_grid_cell",
     "fill_all",
     "fill_half",
     "fill_perc",

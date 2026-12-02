@@ -1,6 +1,7 @@
 from typing import Any
 
-from nevu_ui.core import Annotations, GradientConfig, LinearSide
+from nevu_ui.core import GradientConfig, LinearSide
+from nevu_ui.core.annotations import RGBLike
 from nevu_ui.core.state import nevu_state
 from nevu_ui.rendering.pygame.gradient import GradientPygame
 from nevu_ui.rendering.raylib.gradient import GradientRaylib
@@ -14,7 +15,7 @@ class _GradientMeta(type):
 class Gradient(metaclass=_GradientMeta):
     def __new__(
         cls,
-        colors: list[Annotations.rgb_like_color | tuple[Annotations.rgb_like_color, float]],
+        colors: list[RGBLike | tuple[RGBLike, float]],
         direction: GradientConfig | tuple[float, float] | float = LinearSide.Right,
         transparency=None,
     ) -> GradientRaylib | GradientPygame:
