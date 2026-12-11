@@ -5,10 +5,20 @@ import types
 from collections.abc import Callable
 from typing import Any, Union, get_args, get_origin
 from nevu_ui.components.widgets.label import Label
-from collections import defaultdict
+from nevu_ui.presentation.style import Style, _StyleParam
 import nevu_ui.utils.keys as keys_mod
 import pathlib as pl
-keys_mod._keys = defaultdict(int)
+
+GEN_VER = "1.0.0"
+GEN_STUB = f"#GENERATED WITH PARAMGEN v{GEN_VER}. DO NOT CHANGE IT MANUALLY."
+
+class _DummyKeys(dict):
+    def get(self, key, default=None):
+        return 0
+
+
+keys_mod._keys = _DummyKeys()
+
 
 def rebind_super(func, new_class: type):
     freevars = func.__code__.co_freevars
@@ -202,15 +212,85 @@ def generate_result():
             typed_classes.append(tclass)
         typed_dicts.append(generate_typed_dict(name[0], name[1], value))
 
-    result = "#GENERATED FILE! DO NOT CHANGE IT MANUALLY.\nfrom __future__ import annotations\nfrom typing import Any, TypedDict, TYPE_CHECKING\nif TYPE_CHECKING:\n    "
+    result = f"{GEN_STUB}\nfrom __future__ import annotations\nfrom typing import Any, TypedDict, TYPE_CHECKING\nif TYPE_CHECKING:\n    "
     result += "\n    ".join(sorted(all_types))
     result += "\n\n" + "\n\n".join(typed_dicts)
     result += "\n\n" + "\n\n".join(typed_classes)
     return result
 
+def _collect_style_imports(tp: Any, target_set: set[str]):
+    if tp is None or tp is Any or tp is type(None) or tp is Ellipsis or isinstance(tp, str):
+        return
+    if isinstance(tp, (tuple, list)):
+        for item in tp:
+            _collect_style_imports(item, target_set)
+        return
+    origin = get_origin(tp)
+    if origin is not None:
+        if origin not in (Union, types.UnionType):
+            _collect_style_imports(origin, target_set)
+        for arg in get_args(tp):
+            _collect_style_imports(arg, target_set)
+        return
+    mod = getattr(tp, "__module__", None)
+    name = getattr(tp, "__name__", None)
+    if mod and name and mod not in ("builtins", "typing", "types"):
+        target_set.add(f"from {mod} import {name}")
+
+
+class StyleWrapper:
+    def __init__(self):
+        self.imports: set[str] = set()
+        self.params: list[tuple[str, str, str]] = []
+        Style._add_params(self)  # type: ignore
+
+    def _add_param(self, *names: str, param: _StyleParam):
+        kwarg_tp = param.typehint if param.typehint is not None else param.value_type
+        attr_tp = param.attr_type if param.attr_type is not None else kwarg_tp
+
+        _collect_style_imports(kwarg_tp, self.imports)
+        _collect_style_imports(attr_tp, self.imports)
+
+        kwarg_str = format_type(kwarg_tp)
+        attr_str = format_type(attr_tp)
+        for name in names:
+            self.params.append((name, kwarg_str, attr_str))
+
+
+def generate_style_result():
+    wrapper = StyleWrapper()
+    wrapper.imports.discard("from nevu_ui.core.classes import StateVariable")
+
+    lines = [
+        GEN_STUB,
+        "from __future__ import annotations",
+        "from typing import Any, TypedDict, TYPE_CHECKING",
+        "from nevu_ui.core.classes import StateVariable",
+        "",
+    ]
+    if wrapper.imports:
+        lines.append("if TYPE_CHECKING:")
+        lines.extend(f"    {imp}" for imp in sorted(wrapper.imports))
+        lines.append("")
+
+    lines.append("type SVar[T] = T | StateVariable[T]")
+    lines.append("")
+    lines.append("class _StyleParams(TypedDict, total=False):")
+    for name, kwarg_str, _ in wrapper.params:
+        lines.append(f"    {name}: SVar[{kwarg_str}]")
+
+    lines.append("")
+    lines.append("class _TypedStyle:")
+    for name, _, attr_str in wrapper.params:
+        lines.append(f"    {name}: {attr_str}")
+
+    lines.append("")
+    lines.append('__all__ = ["_StyleParams", "_TypedStyle"]')
+    lines.append("")
+    return "\n".join(lines)
+
 
 if __name__ == "__main__":
-    #window = Window((1,1))
     items = [
         NevuObject,
         Widget,
@@ -241,5 +321,6 @@ if __name__ == "__main__":
     result = generate_result() + "\n\n" + default_kwargs
     path = pl.Path("src/nevu_ui/components/_typehints.py")
     path.write_text(result)
-    #print("\n".join(sorted(all_types)))
-    #print("\n".join([f"{name}: {value.supported_types}" for name, value in all_data["NevuObject"].items()]))
+
+    style_path = pl.Path("src/nevu_ui/presentation/_style_typed.py")
+    style_path.write_text(generate_style_result())
