@@ -36,20 +36,19 @@ class DictAccessMixin:
 
 class Counter:
     __slots__ = ("val", "max_val", "ended", "_initial_val")
-
-    def __init__(self, val: int | float, max_val: int | float | None = None):
+    def __init__(self, val: float, max_val: float | None = None):
         self.val = val
         self._initial_val = val
-        self.max_val = max_val or float("inf")
+        self.max_val = max_val
         self.ended = False
 
-    def inc(self, add: int | float = 1):
+    def inc(self, add: float = 1):
         self.val += add
         if self.max_val is not None and self.val > self.max_val:
             self.val = self.max_val
             self.ended = True
 
-    def reset(self, reset_value: int | float | None = None):
+    def reset(self, reset_value: float | None = None):
         self.val = reset_value if reset_value is not None else self._initial_val
         self.ended = False
 
