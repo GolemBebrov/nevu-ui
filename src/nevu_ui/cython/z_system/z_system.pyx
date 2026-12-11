@@ -16,7 +16,6 @@ from nevu_ui.cython.vector2.vector2 cimport Vector2
 from nevu_ui.cython.rect.rect cimport Rect
 from nevu_ui.cython.nevucobject.nevucobject cimport NevuCobject
 from nevu_ui.core.enums import Bind
-
 np.import_array()
 
 cdef class ZRequest:
@@ -48,6 +47,11 @@ cdef class ZRequest:
     cdef object get_link(self):
         return self._link_ref()
 
+cdef inline int _oob_check(int number):
+    if number < 0:
+        number = 0
+    return number
+
 cdef class ZSystem:
     def __cinit__(self):
         self._registered_requests = []
@@ -59,7 +63,7 @@ cdef class ZSystem:
 
     cdef void _reset_arrays(self):
         self.rects_data = np.empty((0, 4), dtype=np.int32)
-        self.z_indices = np.empty(0, dtype=np.int32)
+        self.z_indices = np.empty(0, dtype=np.int16)
         self.rects_view = self.rects_data
         self.z_view = self.z_indices
 
@@ -80,7 +84,8 @@ cdef class ZSystem:
             return
 
         cdef Py_ssize_t i
-        cdef int x, y, w, h, z
+        cdef int x, y, w, h
+        cdef short z
         cdef bint is_hovered, is_clicked
         cdef ZRequest req
         cdef NevuCobject link
@@ -148,30 +153,33 @@ cdef class ZSystem:
 
         cdef Py_ssize_t max_len = len(self._registered_requests)
         cdef np.ndarray[np.int32_t, ndim=2] new_rects = np.empty((max_len, 4), dtype=np.int32)
-        cdef np.ndarray[np.int32_t, ndim=1] new_zs = np.empty(max_len, dtype=np.int32)
+        cdef np.ndarray[np.int16_t, ndim=1] new_zs = np.empty(max_len, dtype=np.int16)
 
         cdef int[:, ::1] r_view = new_rects
-        cdef int[::1] z_view = new_zs
+        cdef short[::1] z_view = new_zs
+        cdef int z_val
 
         cdef Py_ssize_t valid_count = 0
 
         for req_ref in self._registered_requests:
             req = req_ref()
 
-            if req is not None:
-                current_link = req.get_link()
-                if current_link is not None and not current_link._dead and current_link._visible and current_link._active and current_link._inner_active:
-                    live_requests_refs.append(req_ref)
-                    temp_live_requests.append(req)
-
-                    current_rect = current_link.get_rect()
-                    r_view[valid_count, 0] = <int>current_rect.x
-                    r_view[valid_count, 1] = <int>current_rect.y
-                    r_view[valid_count, 2] = <int>current_rect.w
-                    r_view[valid_count, 3] = <int>current_rect.h
-                    z_view[valid_count] = max(-9999, min(9999, current_link.z))
-
-                    valid_count += 1
+            if req is None: continue
+            current_link = req.get_link()
+            if current_link is not None and not current_link._dead and current_link._visible and current_link._active and current_link._inner_active:
+                live_requests_refs.append(req_ref)
+                temp_live_requests.append(req)
+                current_rect = current_link.get_rect()
+                r_view[valid_count, 0] = _oob_check(<int>current_rect.x)
+                r_view[valid_count, 1] = _oob_check(<int>current_rect.y)
+                r_view[valid_count, 2] = _oob_check(<int>current_rect.w)
+                r_view[valid_count, 3] = _oob_check(<int>current_rect.h)
+                z_val = current_link.z
+                if z_val < -9999:
+                    z_val = -9999
+                elif z_val > 9999:
+                    z_val = 9999
+                valid_count += 1
 
         self._registered_requests = live_requests_refs
         self.live_requests = temp_live_requests
@@ -245,34 +253,40 @@ cdef class ZSystem:
                 self.clicked_request = None
 
     cdef ZRequest request_cycle(self, Vector2 mouse_pos, bint any_wheel, bint wheel_down):
-        if not self.live_requests:
+        cdef list live_requests = self.live_requests
+        cdef Py_ssize_t requests_length = len(live_requests)
+        if requests_length == 0:
             return None
 
-        cdef int mx = int(mouse_pos.x)
-        cdef int my = int(mouse_pos.y)
+        cdef Py_ssize_t num_rects = self.rects_view.shape[0]
+        if requests_length != num_rects:
+            return None
 
+        cdef int* rect_ptr = &self.rects_view[0, 0]
+        cdef short* z_ptr = &self.z_view[0]
+
+        cdef int mouse_x = <int>mouse_pos.data.x
+        cdef int mouse_y = <int>mouse_pos.data.y
+        cdef int rect_x, rect_y, rect_w, rect_h
         cdef Py_ssize_t i
         cdef Py_ssize_t best_idx = -1
-        cdef int best_z = -2147483648
-        cdef int current_z
+        cdef short best_z = -10000
+        cdef short current_z
         cdef ZRequest candidate_req
         cdef NevuCobject candidate_link
 
-        cdef Py_ssize_t num_rects = self.rects_view.shape[0]
-
-        if len(self.live_requests) != num_rects:
-            return None
-
         for i in range(num_rects):
-            if (mx >= self.rects_view[i, 0] and
-                mx < self.rects_view[i, 0] + self.rects_view[i, 2] and
-                my >= self.rects_view[i, 1] and
-                my < self.rects_view[i, 1] + self.rects_view[i, 3]):
+            rect_x = rect_ptr[0]
+            rect_y = rect_ptr[1]
+            rect_w = rect_ptr[2]
+            rect_h = rect_ptr[3]
+            rect_ptr += 4
 
-                current_z = self.z_view[i]
+            if <unsigned int>(mouse_x - rect_x) < <unsigned int>rect_w and <unsigned int>(mouse_y - rect_y) < <unsigned int>rect_h:
+                current_z = z_ptr[i]
 
                 if current_z >= best_z:
-                    candidate_req = <ZRequest>self.live_requests[i]
+                    candidate_req = <ZRequest>live_requests[i]
                     candidate_link = candidate_req.get_link()
 
                     if candidate_link is None:
@@ -283,7 +297,7 @@ cdef class ZSystem:
                     best_idx = i
 
         if best_idx != -1:
-            candidate_req = <ZRequest>self.live_requests[best_idx]
+            candidate_req = <ZRequest>live_requests[best_idx]
 
             if any_wheel and candidate_req.on_scroll_func is not None:
                 func = candidate_req.on_scroll_func()

@@ -27,7 +27,7 @@ cdef class ZSystem:
     cdef np.ndarray rects_data
     cdef np.ndarray z_indices
     cdef int[:, ::1] rects_view
-    cdef int[::1] z_view
+    cdef short[::1] z_view
 
     cdef void c_mark_dirty(self) nogil
     cdef void _reset_arrays(self)
