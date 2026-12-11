@@ -14,7 +14,7 @@ import nevu_ui.core.modules as md
 from nevu_ui.components._templates import _LabelTemplate
 from nevu_ui.components.widgets.widget import Widget
 from nevu_ui.core import nevu_state
-from nevu_ui.core.enums import CacheType, RenderReturnType
+from nevu_ui.core.enums import Bind, CacheType, RenderReturnType
 from nevu_ui.core.size.rules import Auto
 from nevu_ui.cython.vector2 import Vector2
 from nevu_ui.cython.raylib.raylib import begin_blend_mode, end_blend_mode
@@ -80,6 +80,8 @@ class Label(Widget, _TypedLabel):
         context = self._context
         if not context: return
         window = context.window
+        if self._parent:
+            self._parent._notify(Bind.ItemSizeChange, self)
         if not window: return
         window.mark_dirty()
 
