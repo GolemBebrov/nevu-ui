@@ -9,7 +9,7 @@ from nevu_ui.core.annotations import SizeLike, StyleLike
 from nevu_ui.components._templates import _LayoutTemplate
 from nevu_ui.components.nevuobject import NevuObject
 from nevu_ui.components.widgets import Widget
-from nevu_ui.core.error_formats import format_nvtype_nvobject_error
+from nevu_ui.core.error_formats import format_nevuobject_type_error
 from nevu_ui.core.enums import Bind, CustomFunctions, ParamLayer
 from nevu_ui.core.size.rules import (
     Auto,
@@ -278,7 +278,7 @@ class BaseLayout(NevuObject, _TypedBaseLayout):
             raise RuntimeError(f"{self.__class__.__name__} with {self.get_param("id")} is locked.")
         if not isinstance(item, NevuObject):
             raise TypeError(
-                format_nvtype_nvobject_error(
+                format_nevuobject_type_error(
                     "NevuObject",
                     "item",
                     item,
@@ -439,6 +439,16 @@ class BaseLayout(NevuObject, _TypedBaseLayout):
 
     def mark_dirty(self):
         self.cached_coordinates = None
+
+    def show(self, *, recursive=True):
+        super().show()
+        for item in self._all_items():
+            item.show()
+
+    def hide(self, *, recursive=True):
+        super().hide()
+        for item in self._all_items():
+            item.hide()
 
 #NOT CLASS FUNCTIONS
 def _layout_on_item_add(self: BaseLayout, item):
