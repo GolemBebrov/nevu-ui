@@ -398,6 +398,13 @@ cdef inline void set_fval_from_tuple4(float* f_val, tuple value):
     f_val[2] = PyFloat_AsDouble(PyTuple_GET_ITEM(value, 2))
     f_val[3] = PyFloat_AsDouble(PyTuple_GET_ITEM(value, 3))
 
+cpdef void set_nvshader_value_vec2_nums(RaylibShader shader, int loc_index, float x, float y):
+    cdef Shader c_shader = _get_c_shader_from_nvshader(shader)
+    cdef float[2] f_val
+    f_val[0] = x
+    f_val[1] = y
+    _c_SetShaderValue(c_shader, loc_index, <const void*>f_val, 1)
+
 cpdef void set_nvshader_value_vec2_nvvec(RaylibShader shader, int loc_index, NvVector2 value):
     cdef Shader c_shader = _get_c_shader_from_nvshader(shader)
     cdef float[2] f_val
@@ -409,6 +416,15 @@ cpdef void set_nvshader_value_vec2_tuple(RaylibShader shader, int loc_index, tup
     cdef float[2] f_val
     set_fval_from_tuple(f_val, value)
     _c_SetShaderValue(c_shader, loc_index, <const void*>f_val, 1)
+
+cdef inline void set_nvshader_value_vec4_nums(RaylibShader shader, int loc_index, float x, float y, float w, float h):
+    cdef Shader c_shader = _get_c_shader_from_nvshader(shader)
+    cdef float[4] f_val
+    f_val[0] = x
+    f_val[1] = y
+    f_val[2] = w
+    f_val[3] = h
+    _c_SetShaderValue(c_shader, loc_index, <const void*>f_val, 3)
 
 cpdef void set_nvshader_value_vec4_tuple(RaylibShader shader, int loc_index, tuple value):
     cdef Shader c_shader = _get_c_shader_from_nvshader(shader)
