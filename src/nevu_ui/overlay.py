@@ -50,8 +50,9 @@ class OverlayManager:
         self.mark_all()
 
     def _validate_strict(self, name: Any, strict: bool, function=None):
-        if not strict and function:
-            function()
+        if not strict:
+            if function is not None:
+                function()
         else:
             raise ValueError(f"Element {name} not found and cannot be changed")
 
