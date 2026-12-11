@@ -234,7 +234,10 @@ def init_keys():
 
 class KeysMeta(type):
     def __getattr__(cls, key):
-        return _keys[key]
+        result = _keys.get(key, None)
+        if result is None:
+            raise AttributeError
+        return result
 
 class Keys(metaclass=KeysMeta):
     _main_keys = None
