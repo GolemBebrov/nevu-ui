@@ -1,5 +1,6 @@
 from typing import Any, Callable
 
+from nevu_ui.core.annotations import Vec2LikeEx
 from nevu_ui.cython.vector2 import Vector2
 from nevu_ui.utils.time import time
 
@@ -96,8 +97,8 @@ class Vector2Animation(Animation):
 
     def __init__(
         self,
-        start: Vector2 | tuple | list,
-        end: Vector2 | tuple | list,
+        start: Vec2LikeEx,
+        end: Vec2LikeEx,
         time: float = 1,
         easing_func: Callable | None = None,
         check_errors: bool = False,
