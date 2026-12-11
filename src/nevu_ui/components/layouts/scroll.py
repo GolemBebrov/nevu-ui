@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import weakref
 from typing import Any, TypeGuard, Unpack, overload
 
 from nevu_ui.components._templates import _AlignTemplate
@@ -14,7 +13,7 @@ from nevu_ui.components.layouts import BaseLayout
 from nevu_ui.components.nevuobject import NevuObject
 from nevu_ui.components.widgets import Widget
 from nevu_ui.core.annotations import SizeLike, StyleLike
-from nevu_ui.core.error_formats import format_nvtype_nvobject_error
+from nevu_ui.core.error_formats import format_nevuobject_type_error
 from nevu_ui.core.enums import (
     Align,
     AnimType,
@@ -35,7 +34,7 @@ from nevu_ui.cython.logic.logic import (
     scrollable_update_collided,
 )
 from nevu_ui.cython.vector2 import Vector2
-from nevu_ui.presentation.theme import SubThemeRole
+from nevu_ui.cython.vector2.vector2 import new_vector2
 from nevu_ui.presentation.style import Style
 from nevu_ui.utils import keyboard, mouse
 from nevu_ui.utils.keys import Keys
@@ -205,7 +204,7 @@ class Scroll(BaseLayout, _TypedScroll):
             elif isinstance(content_item, NevuObject):
                 align, item = self.basic_alignment, content_item
             else:
-                raise TypeError(format_nvtype_nvobject_error("list[tuple[Align, NevuObject] or NevuObject]", "content", f"{content}.\nWrong part: {content_item}", self))
+                raise TypeError(format_nevuobject_type_error("list[tuple[Align, NevuObject] or NevuObject]", "content", f"{content}.\nWrong part: {content_item}", self))
             assert type(align) is Align and isinstance(item, NevuObject), (
                 f"Incorrect align or item ({align}, {item})"
             )
@@ -269,7 +268,7 @@ class Scroll(BaseLayout, _TypedScroll):
                 win_size.x != self._last_window_size.x
                 or win_size.y != self._last_window_size.y
             ):
-                self._last_window_size = Vector2.from_xy(win_size.x, win_size.y)
+                self._last_window_size = new_vector2(win_size.x, win_size.y)
                 self._regenerate_max_values()
                 self._update_scroll_bar()
                 self._scroll_needs_update = True
@@ -389,11 +388,11 @@ class Scroll(BaseLayout, _TypedScroll):
         cross_axis = self.orientation.cross_axis
 
         local_coords = self.coordinates
-        local_start = Vector2.from_xy(0, 0)
+        local_start = new_vector2(0, 0)
         assert self.scroll_bar
         local_start[cross_axis] = (local_coords + self.current_size - self.scroll_bar.current_size)[cross_axis]
         local_start[main_axis] = local_coords[main_axis]
-        track_length = Vector2.from_xy(0, 0)
+        track_length = new_vector2(0, 0)
         track_length[main_axis] = self.current_size[main_axis]
         self.scroll_bar.set_scroll_params(local_start, track_length)
 
@@ -464,7 +463,7 @@ class Scroll(BaseLayout, _TypedScroll):
 
     def _create_scroll_bar(self) -> ScrollBar:
         if not self.scrollbar_relative_size:
-            percentage = Vector2.from_xy(0, 0)
+            percentage = new_vector2(0, 0)
             percentage[self.orientation.axis] = 4
             percentage[self.orientation.cross_axis] = 2
         else:
@@ -494,16 +493,15 @@ class Scroll(BaseLayout, _TypedScroll):
         size = self.size
         scroll_bar = self.scroll_bar
         assert scroll_bar
-        res = Vector2.from_xy(0, 0)
+        res = new_vector2(0, 0)
         res[cross_axis] = coordinates[cross_axis] + self.rel(size - scroll_bar.size)[cross_axis]
         res[main_axis] = coordinates[main_axis] + main_ratio * (size[main_axis] - scroll_bar.size[main_axis]) / 100.0 * scroll_bar.percentage
         return res
 
     def _update_offset(self):
         main_axis = self.orientation.axis
-        main_ratio = self._resize_ratio[main_axis]
-        offset = Vector2.from_xy(0, 0)
-        offset[main_axis] = main_ratio * self.get_offset()
+        offset = new_vector2(0, 0)
+        offset[main_axis] = self._resize_ratio[main_axis] * self.get_offset()
         self._offset = offset
 
     def _regenerate_max_values(self):

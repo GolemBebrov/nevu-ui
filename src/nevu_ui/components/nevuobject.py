@@ -16,7 +16,7 @@ from nevu_ui.rendering.canvas import Canvas
 #from nevu_ui.components._typehints import KwargsLibrary, nevu_object_defaults, _NevuObjectTemplate
 from nevu_ui.components._templates import _NevuObjectTemplate
 from nevu_ui.components._defaults import defaults
-from nevu_ui.core.error_formats import format_param_engine_error, format_nvtype_nvobject_error
+from nevu_ui.core.error_formats import format_param_engine_error, format_nevuobject_type_error
 from nevu_ui.cython.callbacks.callbacks import Callbacks
 from nevu_ui.core.enums import (
     Bind,
@@ -133,7 +133,7 @@ class NevuObject(NevuCobject, _TypedNevuObject):
             weakref.finalize(self, del_obj, self.__class__.__name__)
 
     # === ParamEngine functions ===
-    # INFO: ParamEngine Version V5M
+    # INFO: ParamEngine Version V5.1M
     def _param_meta_require(self, *types: type):
         ... #ONLY FOR GENERATOR
 
@@ -184,7 +184,7 @@ class NevuObject(NevuCobject, _TypedNevuObject):
         self._blacklisted_params.append(name)
 
     def _add_params(self):
-        self._param_meta_require(Tooltip, Canvas, FlexConfig, Vector2, AnimationManager, Callbacks, SizeLike, StyleLike)
+        self._param_meta_require(Tooltip, Canvas, FlexConfig, Vector2, AnimationManager, Callbacks, SizeLike, StyleLike) #type: ignore
         self._add_param("id", str | type(None), None)
         self._add_param("single_instance", bool, True)
         self._add_param("z", int, 0, setter=self._z_setter, length=-1)
@@ -198,7 +198,7 @@ class NevuObject(NevuCobject, _TypedNevuObject):
             setter=self._tooltip_setter,
         )
         self._add_param("flex_config", FlexConfig | type(None), None)
-        self._add_param("start_pos", Vector2 | tuple | list | type(None), Vector2(0, 0), setter=self._start_pos_setter, attr_type = Vector2)
+        self._add_param("start_pos", Vector2 | tuple | list | type(None), Vector2(0, 0), layer = ParamLayer.Complicated, setter=self._start_pos_setter, attr_type = Vector2)
         self._add_param(
             "animation_manager",
             AnimationManager | type(None),
@@ -216,6 +216,8 @@ class NevuObject(NevuCobject, _TypedNevuObject):
             if param.layer != layer:
                 continue
             if param.name in self.kwargs:
+                continue
+            if param.value is not None:
                 continue
             val = defaults.library.get(param.name)
             param.value = val if val is not None else param.default
@@ -274,7 +276,7 @@ class NevuObject(NevuCobject, _TypedNevuObject):
                 raise ValueError(format_param_engine_error(f"Param {name} is unconfigurable", self))
             if not self._is_valid_type(value, needed_types):
                 type_name = getattr(needed_types, "__name__", str(needed_types))
-                raise TypeError(format_nvtype_nvobject_error(type_name, param_name, value, self, "__init__"))
+                raise TypeError(format_nevuobject_type_error(type_name, param_name, value, self, "__init__"))
         param = self.get_param_strict(param_name)
         assert param
         param.set(value)
@@ -321,7 +323,7 @@ class NevuObject(NevuCobject, _TypedNevuObject):
                 if not standart_config.styles:
                     raise ValueError(format_param_engine_error("No config styles found, maybe you forgot to load config", self))
                 suggestions = difflib.get_close_matches(
-                    "style", standart_config.styles.keys()
+                    style, standart_config.styles.keys()
                 )
                 err_msg = f"style {style} not found."
                 if suggestions:
@@ -353,9 +355,9 @@ class NevuObject(NevuCobject, _TypedNevuObject):
     def _init_start(self):
         if self.booted: return  # noqa: E701
         self._wait_mode = False
-        self._template.size = list(self._template.size)  # type: ignore
+        self._template.size = list(self._template.size) # type: ignore
         for i, item in enumerate(self._template.size):
-            self._template.size[i] = self._handle_size_rules(item, i)
+            self._template.size[i] = self._handle_size_rules(item, i) # type: ignore
         if not self._wait_mode:
             self._lazy_init_wrapper(**self._template.__dict__)
 
@@ -481,7 +483,7 @@ class NevuObject(NevuCobject, _TypedNevuObject):
     def _tooltip_setter(self, value: Tooltip | None):
         if value:
             value = value.copy()
-            value._connect_to_master(self)
+            value._connect_to_parent(self)
         return value
 
     def _z_setter(self, value):

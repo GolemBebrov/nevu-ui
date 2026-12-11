@@ -5,9 +5,9 @@ from typing import TYPE_CHECKING, Any, override
 
 from nevu_ui.core.annotations import RGBLike, RadiusLike, Vec2LikeEx
 from nevu_ui.cython.surface.surface import Surface
-
+from nevu_ui.presentation.style import Style
 if TYPE_CHECKING:
-    from nevu_ui.presentation.style import Style
+
     from nevu_ui.rendering.raylib.gradient import ClickGradient
 
 import nevu_ui.core.modules as md
@@ -365,4 +365,4 @@ class PygameRenderer(BaseRenderer):
         gradient: ClickGradient,
         surface: Any,
     ):
-        raise NotImplementedError("pygame renderer does not support effects")
+        raise NotImplementedError("Pygame renderer does not support effects.")

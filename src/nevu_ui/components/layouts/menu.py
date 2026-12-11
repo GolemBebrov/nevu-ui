@@ -3,7 +3,6 @@ from __future__ import annotations
 from itertools import chain
 from typing import TYPE_CHECKING, Any, Unpack, overload
 
-from nevu_ui.core.state import nevu_state
 from nevu_ui.cython.context.context import Context
 from nevu_ui.cython.logic.logic import draw_items, predraw_raylib_widgets
 from nevu_ui.cython.raylib.raylib import begin_blend_mode, end_blend_mode
@@ -104,11 +103,7 @@ class Menu(BaseLayout, _TypedMenu):
         )
         bg.set_coordinates(Vector2.from_xy(0, 0))
         bg._sended_z_link = True
-        self._connect(bg)
-        result = self._bg_widget_setter(bg)
-        assert result
-        self.bg_widget = result
-        return bg
+        self.bg_widget = bg
 
     def _lazy_init(self, size: Vector2 | list, content: Any = None):
         self._cached_start_pos = self.start_pos
@@ -144,7 +139,7 @@ class Menu(BaseLayout, _TypedMenu):
         if layout := self.main_layout:
             layout.surface = self.surface
         super()._resize_content(resize_ratio)
-        self.cached_coordinates = 10
+        self.cached_coordinates = []
         if layout := self.main_layout:
             layout.set_coordinates((self.current_size - layout.current_size) / 2)
             layout.absolute_coordinates = layout.coordinates + self.absolute_coordinates

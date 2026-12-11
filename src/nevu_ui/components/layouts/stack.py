@@ -14,7 +14,7 @@ from nevu_ui.components.nevuobject import NevuObject
 from nevu_ui.components.widgets import Widget
 from nevu_ui.core.annotations import StyleLike
 from nevu_ui.core.enums import Align, Bind, CacheType, CustomFunctions, Orientation
-from nevu_ui.core.error_formats import format_nvtype_nvobject_error
+from nevu_ui.core.error_formats import format_nevuobject_type_error
 from nevu_ui.core.size import _SizeRule
 from nevu_ui.core.size.rules import _all_fillx
 from nevu_ui.cython.logic.logic import (
@@ -91,7 +91,7 @@ class Stack(BaseLayout, _TypedStack):
             elif isinstance(content_item, NevuObject):
                 align, item = self.basic_alignment, content_item
             else:
-                raise TypeError(format_nvtype_nvobject_error("list[tuple[Align, NevuObject] or NevuObject]", "content", f"{content}.\nWrong part: {content_item}", self))
+                raise TypeError(format_nevuobject_type_error("list[tuple[Align, NevuObject] or NevuObject]", "content", f"{content}.\nWrong part: {content_item}", self))
             assert type(align) is Align and isinstance(item, NevuObject), (
                 f"Incorrect align or item ({align}, {item})"
             )

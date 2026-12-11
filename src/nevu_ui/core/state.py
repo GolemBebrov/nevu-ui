@@ -39,7 +39,7 @@ class NevuState:
         self.window: Window = None  # type: ignore
         self.z_system: ZSystem | None = None
         self.manager: Manager | None = None
-        self.renderer: Renderer | None = None
+        self.renderer = None
         self.overlay: OverlayManager | None = None
 
         self.backend: Backend | None = None

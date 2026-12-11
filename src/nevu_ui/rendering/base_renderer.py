@@ -36,7 +36,7 @@ from nevu_ui.core.enums import (
     CacheType,
     RenderReturnType,
 )
-from nevu_ui.core.error_formats import format_nvtype_renderer_error
+from nevu_ui.core.error_formats import format_renderer_error
 from nevu_ui.cython.vector2 import Vector2
 from nevu_ui.presentation import color
 
@@ -369,7 +369,7 @@ class DrawTextCall(_BaseCall):
 
     cache: Cache | None = None
     style: Style | None = None
-    font_size: int | None = None
+    font_size: float | None = None
     color: RGBA | None = None
     max_size: Vector2 | None = None
     line_height: float = 1.25
@@ -399,7 +399,7 @@ class BaseRenderer(ABC):
 
     def _get_unexpected_error(self, error: Exception, func_name: str):
         return ValueError(
-            format_nvtype_renderer_error(
+            format_renderer_error(
                 f"unexpected error - '{error}'", func_name
             )
         )

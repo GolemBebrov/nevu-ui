@@ -193,10 +193,10 @@ class RaylibRenderer(BaseRenderer):
             with surface:
                 if call.radius_support:
                     renderer.fast_blit_sdf_vec(
-                        image, (0, 0), radii = radius, flip=False, color = _gradient_base_color
+                        image, (0, 0), radii = radius, flip=False
                     )
                 else:
-                    renderer.fast_blit_pro(image, (0, 0), flip=False, color = _gradient_base_color)
+                    renderer.fast_blit_pro(image, (0, 0), flip=False)
 
         elif call.radius_support:
             radius = self.core.normalize_radius(style.border_radius, relative=True)
