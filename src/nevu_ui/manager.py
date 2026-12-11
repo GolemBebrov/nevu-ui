@@ -27,8 +27,8 @@ class Manager:
 
     def __new__(cls, *args, **kwargs):
         global manager_created
-        if manager_created:
-            raise RuntimeError("Nevu UI Manager was already created.")
+       # if manager_created:
+       #     raise RuntimeError("Nevu UI Manager was already created.")
         return super(Manager, cls).__new__(cls)
 
     def __init__(
