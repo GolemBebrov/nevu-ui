@@ -17,12 +17,10 @@ if TYPE_CHECKING:
     from nevu_ui.components.nevuobject import NevuObject
 from nevu_ui.core.enums import (
     Bind,
-    CacheType,
-    HoverState,
     RenderReturnType,
 )
 from nevu_ui.overlay import overlay
-from nevu_ui.presentation.theme import SubThemeRole, TupleColorRole
+from nevu_ui.presentation.theme import SubThemeRole
 from nevu_ui.rendering.base_renderer import BaseRenderer, DrawBaseCall, DrawTextCall
 from nevu_ui.utils import mouse, time
 
@@ -30,61 +28,81 @@ from nevu_ui.utils import mouse, time
 # include <not bugs.h>
 # include <stability.h>
 # define GurrenLagann
+# faputa solo sosu
 
-class _Tooltip:
-    __slots__ = (
-        "cache",
-        "initial_ratio",
-        "pos",
-        "ratio",
-        "size",
-        "style",
-        "title",
-    )
-
-    def __init__(self, ratio: Vector2, title: str, style: Style | None = None):
-        self.initial_ratio = ratio
-        self.title = title
-        self.style = copy.deepcopy(style) if style is not None else Style()
-
-        self.ratio = Vector2.from_xy(1, 1)
-        self.pos = Vector2()
-        self.size = Vector2()
+@final
+class Tooltip:
+    def __init__(self, title: str, content: str | None = None, ratio: Vec2LikeEx | None = None, style: Style | None = None):
+        self._style = copy.deepcopy(style) if style is not None else Style()
+        self._parent: NevuObject | None = None
+        self._title = title
+        self._content = content
+        if content is None:
+            ratio = Vector2(ratio) if ratio is not None else Vector2(0.4, 0.2)
+            self._render = self._render_simple
+        else:
+            ratio = Vector2(ratio) if ratio is not None else Vector2(0.6, 0.4)
+            self._render = self._render_extended
+        self._ratio = ratio
+        self.initial_ratio = self._ratio.xy
+        counter_max = 1.0
+        self._counter = Counter(0, counter_max)
+        self._counter_opened = Counter(0, counter_max * 0.1)
+        self._old_coord: Vector2 = Vector2()
+        self._prev_mouse_pos: Vector2 = Vector2()
+        self._anim_manager = None
+        self._turned_on = False
         self.cache = Cache()
 
-    def get_surf(self, renderer: BaseRenderer):
-        return self.cache.get_or_exec(CacheType.Surface, lambda: self._render(renderer))
+    @property
+    def _forced_renderer(self) -> BaseRenderer:
+        parent = self._parent
+        if not parent: raise RuntimeError("Cannot force get renderer because tooltip does not have a parent.")
+        if not parent.renderer: raise RuntimeError("Cannot force get renderer because tooltip parent does not have a renderer.")
+        return parent.renderer
 
-    def resize(self, ratio: Vector2):
-        self.ratio = ratio
-        self.cache.clear()
+    def _create_base_surface(self, current_size: Vector2) -> Surface:
+        parent = self._parent
+        assert parent
+        surface = self._forced_renderer.run_base(
+            DrawBaseCall(
+                size=current_size,
+                style=self._style,
+                cache=self.cache,
+                color=self._style.get_content_color(default=SubThemeRole.Tertiary),
+                return_type=RenderReturnType.CreateNew,
+                gradient_support=True,
+                image_support=True
+            )
+        )
+        assert surface
+        return surface
 
-    def _render(self, renderer: BaseRenderer) -> Surface:
+    def _create_text(self, text: str, current_size: Vector2, max_size: Vector2) -> Surface:
+        parent = self._parent
+        assert parent
+        text_args = self._forced_renderer.run_text(
+            DrawTextCall(
+                size=current_size,
+                style=self._style,
+                text=text,
+                cache=self.cache,
+                font_size=self._style.font_size,
+                color=self._style.get_font_color(),
+                return_type=RenderReturnType.CreateNew,
+                max_size=max_size,
+                relm=parent.relm(1),
+            )
+        )
+        _, surface = text_args
+        return surface
+
+    def _render_simple(self) -> Surface:
         current_size = self.current_size
         title_rect = Rect(0, 0, *current_size)
 
-        surf = renderer.run_base(
-            DrawBaseCall(
-                size=current_size,
-                style=self.style,
-                color=self.style.colortheme.get_subtheme(SubThemeRole.Tertiary).on_container,
-                return_type=RenderReturnType.CreateNew,
-            )
-        )
-
-        title_kwargs = renderer.run_text(
-            DrawTextCall(
-                size=current_size,
-                style=self.style,
-                text=self.title,
-                font_size=self.style.font_size,
-                color=self.style.colortheme.get_tuple(TupleColorRole.InversePrimary),
-                return_type=RenderReturnType.CreateNew,
-                max_size=current_size,
-            )
-        )
-
-        _, title_surf = title_kwargs
+        surf = self._create_base_surface(current_size)
+        title_surf = self._create_text(self._title, current_size, current_size)
 
         title_width = title_surf.width
         title_rect[0] += current_size.x / 2 - title_width / 2
@@ -94,108 +112,38 @@ class _Tooltip:
 
         return surf
 
-    @property
-    def current_size(self):
-        return self.size * self.ratio
-
-
-class _TooltipEx(_Tooltip):
-    __slots__ = ("content",)
-
-    def __init__(self, ratio: Vector2, title: str, content, style: Style | None = None):
-        super().__init__(ratio, title, style)
-        self.content = content
-
-    def _render(self, renderer: BaseRenderer) -> Surface:
+    def _render_extended(self):
         current_size = self.current_size
-        surf = renderer.run_base(
-            DrawBaseCall(
-                size=current_size,
-                style=self.style,
-                color=self.style.colortheme.get_subtheme(
-                    SubThemeRole.Tertiary
-                ).on_container,
-                return_type=RenderReturnType.CreateNew,
-                relm=(self.ratio.x + self.ratio.y) / 2
-            )
-        )
+        surf = self._create_base_surface(current_size)
 
         title_size = current_size - Vector2.from_xy(0, current_size.y / 1.3)
         content_size = current_size - Vector2.from_xy(0, title_size.y)
         title_rect = Rect(0, 0, *title_size)
         content_rect = Rect(0, title_rect.h, *content_size)
 
-        title_kwargs = renderer.run_text(
-            DrawTextCall(
-                size = current_size,
-                style=self.style,
-                text=self.title,
-                color=self.style.colortheme.get_tuple(TupleColorRole.InversePrimary),
-                return_type=RenderReturnType.CreateNew,
-                max_size=title_size,
-                relm=(self.ratio.x + self.ratio.y) / 2
-            )
-        )
-
-        content_kwargs = renderer.run_text(
-            DrawTextCall(
-                size=self.current_size,
-                style=self.style,
-                text=self.content,
-                color=self.style.colortheme.get_tuple(TupleColorRole.InversePrimary),
-                return_type=RenderReturnType.CreateNew,
-                max_size=content_size,
-                relm=(self.ratio.x + self.ratio.y) / 2
-            )
-        )
-
-        _, title_surf = title_kwargs
-        _, content_surf = content_kwargs
+        title_surf = self._create_text(self._title, current_size, title_size)
+        assert self._content
+        content_surf = self._create_text(self._content, current_size, content_size)
 
         title_width = title_surf.width
         content_width = content_surf.width
         title_rect[0] += title_size.x / 2 - title_width / 2
         content_rect[0] += content_size.x / 2 - content_width / 2
+        content_rect[1] += content_size.y / 2 - (self.current_size.y - title_size.y) / 2
 
         assert surf
-        surf.blit(title_surf, (title_rect.x, title_rect.y))
-        surf.blit(content_surf, (content_rect.x, content_rect.y))
+        with surf:
+            surf.blit(title_surf, (title_rect.x, title_rect.y))
+            surf.blit(content_surf, (content_rect.x, content_rect.y))
         return surf
 
-# faputa solo sosu
-@final
-class Tooltip:
-    def __init__(self, title: str, content: str | None = None, ratio: Vec2LikeEx = None, style: Style | None = None):
-        self._style = style
-        self.master: NevuObject | None = None
-        self._title = title
-        self._content = content
-        self._ratio = ratio
-        if content is None:
-            self._data = _Tooltip(Vector2(ratio) or Vector2(0.4, 0.2), title, style)
-        else:
-            self._data = _TooltipEx(Vector2(ratio) or Vector2(0.6, 0.4), title, content, style)
-
-        self.get_surf = self._data.get_surf
-
-        counter_max = 1.0
-        self._counter = Counter(0, counter_max)
-        self._counter_opened = Counter(0, counter_max * 0.1)
-        self._old_coord: Vector2 = Vector2()
-        self._prev_mouse_pos: Vector2 = Vector2()
-        self._anim_manager = None
-        self._turned_on = False
-
     @property
-    def size(self):
-        return self._data.size
-
-    @size.setter
-    def size(self, size: Vector2):
-        self._data.size = size
+    def current_size(self) -> Vector2:
+        return self.size * self._ratio
 
     def resize(self, resize_ratio: Vector2):
-        self._data.resize(resize_ratio)
+        self.cache.clear()
+        self._ratio = resize_ratio
 
     def _off(self, *args):
         if overlay.has_element(self):
@@ -205,10 +153,10 @@ class Tooltip:
         self._turned_on = False
 
     def _on(self, *args):
-        assert self.master and self.master.renderer, ("Tooltip is not connected to NevuObject!")
+        assert self._parent and self._parent.renderer, ("Tooltip is not connected to NevuObject!")
         overlay.change_element(
             self,
-            self.get_surf(self.master.renderer),
+            self._render(),
             self._old_coord,
             2,
             strict=False,
@@ -217,8 +165,8 @@ class Tooltip:
         self._turned_on = True
 
     def _adjust_size(self):
-        assert self.master, "Tooltip is not connected to NevuObject!"
-        self.size = self.master.size * self._data.initial_ratio
+        assert self._parent, "Tooltip is not connected to NevuObject!"
+        self.size = self._parent.size * self.initial_ratio
 
     def _on_hover(self, *args):
         self._turned_on = True
@@ -228,7 +176,7 @@ class Tooltip:
         self._counter_opened.reset()
 
     def _update(self, *args):
-        assert self.master, "Tooltip is not connected to NevuObject!"
+        assert self._parent, "Tooltip is not connected to NevuObject!"
         if not self._turned_on:
             if overlay.has_element(self):
                 self._off()
@@ -280,14 +228,14 @@ class Tooltip:
         self._anim_manager.bind("move", "pos", anim)
         self._anim_manager.call("move")
 
-    def _connect_to_master(self, master: NevuObject):
-        self.master = weakref.proxy(master)
-        assert self.master, "Tooltip is not connected to NevuObject!"
-        self.master.add_first_update_action(self._adjust_size)
-        self.master._system_callbacks.bind(Bind.Unhover, self._off, weak = True)
-        self.master._system_callbacks.bind(Bind.Update, self._update, weak = True)
-        self.master._system_callbacks.bind(Bind.Hover, self._on_hover, weak = True)
-        self.master._system_callbacks.bind(Bind.Click, self._off, weak = True)
+    def _connect_to_parent(self, _parent: NevuObject):
+        self._parent = weakref.proxy(_parent)
+        assert self._parent, "Tooltip is not connected to NevuObject!"
+        self._parent.add_first_update_action(self._adjust_size)
+        self._parent._system_callbacks.bind(Bind.Unhover, self._off, weak = True)
+        self._parent._system_callbacks.bind(Bind.Update, self._update, weak = True)
+        self._parent._system_callbacks.bind(Bind.Hover, self._on_hover, weak = True)
+        self._parent._system_callbacks.bind(Bind.Click, self._off, weak = True)
 
     def copy(self) -> Tooltip:
         return Tooltip(self._title, self._content, self._ratio, self._style)
