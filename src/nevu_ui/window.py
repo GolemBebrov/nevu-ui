@@ -24,7 +24,7 @@ from nevu_ui.cython.vector2 import Vector2
 from nevu_ui.cython.z_system import ZRequest, ZSystem
 from nevu_ui.overlay import overlay
 from nevu_ui.parser.base import standart_config
-from nevu_ui.utils import keyboard, mouse, set_keyboard, set_mouse, time
+from nevu_ui.utils import keyboard, mouse, time
 from nevu_ui.utils.keys import init_keys
 
 
@@ -136,7 +136,7 @@ class Window:
         self._init_base()
         self._init_kwargs(**kwargs)
 
-        init_modules()
+        init_modules(self)
 
         self._init_lists(size)
         self._init_graphics()
@@ -170,8 +170,8 @@ class Window:
 
     def _init_globals(self):
         global mouse, keyboard
-        set_mouse(self.backend)
-        set_keyboard(self.backend)
+        mouse.select(self.backend)
+        keyboard.select(self.backend)
 
     def set_title(self, title: str):
         self._renderer.set_title(title)
@@ -216,7 +216,7 @@ class Window:
         nevu_state.overlay = overlay
 
     def _get_graphics_kwargs(self):
-        kwargs = {"title": self.title, "size": self.size.get_int_tuple(), "root": self}
+        kwargs: dict = dict(title=self.title, size=self.size.get_int_tuple(), root=self)
         match self.backend:
             case Backend.Pygame:
                 flags = 16 if self.resizable else 0
@@ -468,7 +468,7 @@ class InitializedWindow(Window):
         self._init_base()
         self._init_kwargs(**kwargs)
 
-        init_modules()
+        init_modules(self)
 
         self._init_graphics()
         self._init_lists(self.renderer.get_size_tuple())
