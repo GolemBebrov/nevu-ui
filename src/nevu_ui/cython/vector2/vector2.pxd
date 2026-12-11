@@ -105,3 +105,4 @@ cdef class Vector2:
     cdef void _sadd(self, Vector2 new_vec, Vector2 old_vec) nogil
     cpdef Vector2 copy(self)
     cpdef void sadd(self, Vector2 new_vec, Vector2 old_vec)
+    cdef void c_update(self, double x, double y) noexcept nogil

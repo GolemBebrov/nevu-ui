@@ -2,6 +2,16 @@ cimport cython
 import nevu_ui.core.modules as md
 from cpython.list cimport PyList_GET_ITEM
 from cpython.tuple cimport PyTuple_GET_ITEM
+from cpython.float cimport PyFloat_AS_DOUBLE, PyFloat_AsDouble
+from cpython.long cimport PyLong_AsDouble
+from cpython.number cimport PyIndex_Check, PyNumber_AsSsize_t
+
+cdef inline double get_double(object value):
+    if type(value) is float:
+        return PyFloat_AS_DOUBLE(value)
+    if type(value) is int:
+        return PyLong_AsDouble(value)
+    return PyFloat_AsDouble(value)
 
 @cython.freelist(1000)
 @cython.final
@@ -12,16 +22,16 @@ cdef class Vector2:
         return self.data.x
 
     @x.setter
-    def x(self, double value):
-        self.data.x = value
+    def x(self, value):
+        self.data.x = get_double(value)
 
     @property
     def y(self) -> float:
         return self.data.y
 
     @y.setter
-    def y(self, double value):
-        self.data.y = value
+    def y(self, value):
+        self.data.y = get_double(value)
 
     @staticmethod
     cdef inline Vector2 new(double x, double y):
@@ -128,21 +138,39 @@ cdef class Vector2:
     def to_tuple(self) -> tuple[float, float]:
         return (self.data.x, self.data.y)
 
-    def __getitem__(self, int index):
-        if index == 0:
+    def __getitem__(self, index):
+        cdef Py_ssize_t i
+        if index is 0:
             return self.data.x
-        elif index == 1:
+        elif index is 1:
             return self.data.y
-        else:
+        if PyIndex_Check(index):
+            i = PyNumber_AsSsize_t(index, IndexError)
+            if i == 0:
+                return self.data.x
+            elif i == 1:
+                return self.data.y
             raise IndexError("Vector index out of range")
+        raise TypeError(f"Vector2 indices must be integers, not {type(index).__name__}")
 
-    def __setitem__(self, int index, double value):
-        if index == 0:
-            self.data.x = value
-        elif index == 1:
-            self.data.y = value
+    def __setitem__(self, index, value):
+        cdef double val = get_double(value)
+        cdef Py_ssize_t i
+
+        if index is 0:
+            self.data.x = val
+        elif index is 1:
+            self.data.y = val
+        elif PyIndex_Check(index):
+            i = PyNumber_AsSsize_t(index, IndexError)
+            if i == 0:
+                self.data.x = val
+            elif i == 1:
+                self.data.y = val
+            else:
+                raise IndexError("Vector index out of range")
         else:
-            raise IndexError("Vector index out of range")
+            raise TypeError(f"Vector2 indices must be integers, not {type(index).__name__}")
 
     def __add__(self, Vector2 other):
         cdef nv_vector2_t res = nv_vector2_add(self.data, other.data)
@@ -290,7 +318,7 @@ cdef class Vector2:
         cdef nv_vector2_t res = nv_vector2_normalize(self.data)
         return Vector2.new(res.x, res.y)
 
-    def distance_to(self, Vector2 other):
+    def distance_to(self, Vector2 other) -> float:
         return nv_vector2_distance_to(self.data, other.data)
 
     def distance_squared_to(self, Vector2 other):
@@ -298,6 +326,17 @@ cdef class Vector2:
 
     def dot(self, Vector2 other):
         return nv_vector2_dot(self.data, other.data)
+
+    cdef inline void c_update(self, double x, double y) noexcept nogil:
+        self.data.x = x
+        self.data.y = y
+
+    def update(self, x, y) -> None:
+        cdef double dx = get_double(x)
+        cdef double dy = get_double(y)
+        self.data.x = dx
+        self.data.y = dy
+
 
 @cython.binding(False)
 @cython.always_allow_keywords(False)
