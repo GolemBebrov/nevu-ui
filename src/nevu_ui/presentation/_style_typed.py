@@ -1,65 +1,53 @@
-#GENERATED WITH TYPED_GENERATOR
-from typing import TypedDict
-from collections.abc import Callable
-from typing import (
-    TYPE_CHECKING,
-    Any,
-    Iterator,
-    TypeVar,
-    Unpack,
-    final,
-)
-from nevu_ui.core.annotations import RGBLike, RGBA
-from nevu_ui.core.enums import Align, HoverState, Malign
+#GENERATED WITH PARAMGEN v1.0.0. DO NOT CHANGE IT MANUALLY.
+from __future__ import annotations
+from typing import Any, TypedDict, TYPE_CHECKING
 from nevu_ui.core.classes import StateVariable
-from nevu_ui.presentation.theme import (
-    ColorSubTheme,
-    ColorTheme,
-    ColorThemeLibrary,
-    PairColorRole,
-    SubThemeRole,
-)
+
 if TYPE_CHECKING:
+    from collections.abc import Callable
+    from nevu_ui.core.annotations import AnyColor
+    from nevu_ui.core.enums import Align
+    from nevu_ui.core.size import _SizeRule
+    from nevu_ui.cython.raylib_gradient.raylib_gradient import GradientRaylib
+    from nevu_ui.presentation.theme import ColorTheme
+    from nevu_ui.presentation.theme import PairColorRole
+    from nevu_ui.presentation.theme import SubThemeRole
     from nevu_ui.rendering.gradient import Gradient
     from nevu_ui.rendering.pygame.gradient import GradientPygame
-    from nevu_ui.rendering.raylib.gradient import GradientRaylib
 
-T = TypeVar("T")
 type SVar[T] = T | StateVariable[T]
 
 class _StyleParams(TypedDict, total=False):
-    border_radius: SVar[float | tuple[float, float, float, float]]
     br: SVar[float | tuple[float, float, float, float]]
-    border_width: SVar[float]
+    border_radius: SVar[float | tuple[float, float, float, float]]
     bw: SVar[float]
-    font_size: SVar[float]
-    fs: SVar[float]
-    font_name: SVar[str]
-    font_path: SVar[str]
+    border_width: SVar[float]
+    fs: SVar[float | _SizeRule]
+    font_size: SVar[float | _SizeRule]
     fn: SVar[str]
-    align_x: SVar[Align | Malign]
-    align_y: SVar[Align | Malign]
-    text_align_x: SVar[Align | Malign]
-    text_align_y: SVar[Align | Malign]
-    bg_image: SVar[str]
-    background_image: SVar[str]
+    font_path: SVar[str]
+    font_name: SVar[str]
+    align_x: SVar[Align]
+    align_y: SVar[Align]
+    text_align_x: SVar[Align]
+    text_align_y: SVar[Align]
+    bg_image: SVar[str | None]
+    background_image: SVar[str | None]
     colortheme: SVar[ColorTheme]
-    gradient: "SVar[GradientPygame | GradientRaylib | Gradient]"
+    gradient: SVar[Gradient | GradientPygame | GradientRaylib | None]
+    color_role: SVar[SubThemeRole | None]
+    subtheme_role: SVar[SubThemeRole | None]
     font_role: SVar[PairColorRole]
-    color_role: SVar[SubThemeRole]
-    subtheme_role: SVar[SubThemeRole]
-    background_color: SVar[RGBLike]
-    bg_color: SVar[RGBLike]
-    border_color: SVar[RGBLike]
-    bd_color: SVar[RGBLike]
-    font_color: SVar[RGBLike]
-    fn_color: SVar[RGBLike]
-    transition_time: SVar[float | None]
-    tt: SVar[float | None]
-    t_time: SVar[float | None]
-    transition_easing: SVar[Callable | None]
-    te: SVar[Callable | None]
-    t_easing: SVar[Callable | None]
+    bg_color: SVar[AnyColor | None]
+    background_color: SVar[AnyColor | None]
+    bd_color: SVar[AnyColor | None]
+    border_color: SVar[AnyColor | None]
+    fn_color: SVar[AnyColor | None]
+    font_color: SVar[AnyColor | None]
+    t_time: SVar[float]
+    transition_time: SVar[float]
+    t_easing: SVar[Callable]
+    transition_easing: SVar[Callable]
     alt: SVar[bool]
     inverted: SVar[bool]
     glass_like: SVar[bool]
@@ -69,39 +57,36 @@ class _StyleParams(TypedDict, total=False):
     bg_variant: SVar[bool]
 
 class _TypedStyle:
-    #===PARAMS===
-    border_radius: float | tuple[float, float, float, float]
-    br: float | tuple[float, float, float, float]
-    border_width: float
+    br: tuple[float, float, float, float]
+    border_radius: tuple[float, float, float, float]
     bw: float
-    font_size: float
-    fs: float
-    font_name: str
-    font_path: str
+    border_width: float
+    fs: float | _SizeRule
+    font_size: float | _SizeRule
     fn: str
-    align_x: Align | Malign
-    align_y: Align | Malign
-    text_align_x: Align | Malign
-    text_align_y: Align | Malign
-    bg_image: str
-    background_image: str
+    font_path: str
+    font_name: str
+    align_x: Align
+    align_y: Align
+    text_align_x: Align
+    text_align_y: Align
+    bg_image: str | None
+    background_image: str | None
     colortheme: ColorTheme
-    gradient: "GradientPygame | GradientRaylib | Gradient"
+    gradient: Gradient | GradientPygame | GradientRaylib | None
+    color_role: SubThemeRole | None
+    subtheme_role: SubThemeRole | None
     font_role: PairColorRole
-    color_role: SubThemeRole
-    subtheme_role: SubThemeRole
-    background_color: RGBLike
-    bg_color: RGBLike
-    border_color: RGBLike
-    bd_color: RGBLike
-    font_color: RGBLike
-    fn_color: RGBLike
-    transition_time: float
-    tt: float
+    bg_color: AnyColor | None
+    background_color: AnyColor | None
+    bd_color: AnyColor | None
+    border_color: AnyColor | None
+    fn_color: AnyColor | None
+    font_color: AnyColor | None
     t_time: float
-    transition_easing: Callable | None
-    te: Callable | None
-    t_easing: Callable | None
+    transition_time: float
+    t_easing: Callable
+    transition_easing: Callable
     alt: bool
     inverted: bool
     glass_like: bool
@@ -109,6 +94,5 @@ class _TypedStyle:
     ripple: bool
     ripple_effect: bool
     bg_variant: bool
-    #===PARAMS===
 
 __all__ = ["_StyleParams", "_TypedStyle"]

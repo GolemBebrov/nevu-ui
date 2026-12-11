@@ -1,4 +1,4 @@
-#GENERATED FILE! DO NOT CHANGE IT MANUALLY.
+#GENERATED WITH PARAMGEN v1.0.0. DO NOT CHANGE IT MANUALLY.
 from __future__ import annotations
 from typing import Any, TypedDict, TYPE_CHECKING
 if TYPE_CHECKING:
