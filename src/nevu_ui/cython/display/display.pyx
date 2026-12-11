@@ -17,18 +17,14 @@ from nevu_ui.cython.raylib.raylib cimport (
     end_drawing,
     get_nvshader_location,
     set_nvshader_value_float,
+    set_nvshader_value_vec2_nums,
     set_nvshader_value_vec2_nvvec,
     set_nvshader_value_vec4_tuple,
+    set_nvshader_value_vec4_nums,
     set_nvshader_value_vec2_tuple
 )
 from nevu_ui.cython.raylib.raylib cimport RaylibShader
-
-cdef bint window_renderer_created = False
 cdef tuple fill_color = color.White
-
-cdef inline void check_singleton() noexcept:
-    global window_renderer_created
-    window_renderer_created = True
 
 cdef class WindowRendererBase:
     def __init__(self): ...
@@ -42,9 +38,20 @@ cdef class WindowRendererBase:
     def end_frame(self): ...
     def clear(self, color: RGBA): ...
     def get_size_tuple(self) -> tuple[int, int]: ...
-    def get_size_nvvec(self) -> Vector2: ...
+    def get_size(self) -> Vector2: ...
     @property
     def screen(self): ...
+
+cdef inline dict create_locs(RaylibShader shader, tuple locs):
+    cdef str loc
+    cdef dict locs_dict = {}
+    for loc in locs:
+        locs_dict[loc] = get_nvshader_location(shader, loc)
+    if "colDiffuse" in locs_dict:
+        set_nvshader_value_vec4_tuple(shader, locs_dict['colDiffuse'], (1.0, 1.0, 1.0, 1.0))
+    return locs_dict
+
+cdef float INV_255 = 1.0 / 255.0
 
 cdef class WindowRendererRaylib:
     cdef public RaylibShader _sdf_shader, _border_shader, _glassy_sdf_shader, _glassy_border_shader, _line_sdf_shader
@@ -54,12 +61,10 @@ cdef class WindowRendererRaylib:
     @staticmethod
     def create_initialized(window):
         cdef WindowRendererRaylib self = WindowRendererRaylib.__new__(WindowRendererRaylib)
-        check_singleton()
         self._init_base(window)
         return self
 
     def __init__(self, title, size, root, **kwargs):
-        check_singleton()
         self._init_window(title, size, kwargs.get('resizable', False))
         self._init_base(root)
 
@@ -71,53 +76,24 @@ cdef class WindowRendererRaylib:
     cdef inline void _init_base(self, root):
         self.root = root
         self.load_raylib_fast_bindings()
+
+        cdef tuple loc_base_names, loc_border_names, loc_line_names
+        loc_base_names = ("texture0", "colDiffuse", "rectSize", "radius")
+        loc_border_names = (*loc_base_names, "borderColor", "thickness")
+        loc_line_names = ("p1", "p2", "thickness", "radius", "lineColor", "bboxPos", "bboxSize")
+
         self._sdf_shader = RaylibShader.c_create_from_code(ShaderLibrary.BaseVertex.read_text(), ShaderLibrary.StandardSDF.read_text())
-        self._sdf_locs = {
-            "texture0": get_nvshader_location(self._sdf_shader, "texture0"),
-            "colDiffuse": get_nvshader_location(self._sdf_shader, "colDiffuse"),
-            "rectSize": get_nvshader_location(self._sdf_shader, "rectSize"),
-            "radius": get_nvshader_location(self._sdf_shader, "radius"),
-            }
+        self._sdf_locs = create_locs(self._sdf_shader, loc_base_names)
         self._glassy_sdf_shader = RaylibShader.c_create_from_code(ShaderLibrary.BaseVertex.read_text(), ShaderLibrary.GlassySDF.read_text())
-        self._glassy_sdf_locs = {
-            "texture0": get_nvshader_location(self._glassy_sdf_shader, "texture0"),
-            "colDiffuse": get_nvshader_location(self._glassy_sdf_shader, "colDiffuse"),
-            "rectSize": get_nvshader_location(self._glassy_sdf_shader, "rectSize"),
-            "radius": get_nvshader_location(self._glassy_sdf_shader, "radius"),
-        }
-        set_nvshader_value_vec4_tuple(self._sdf_shader, self._sdf_locs['colDiffuse'], (1.0, 1.0, 1.0, 1.0))
-        self._glassy_border_shader = RaylibShader.c_create_from_code(ShaderLibrary.BaseVertex.read_text(), ShaderLibrary.GlassyBorder.read_text())
-        self._glassy_border_locs = {
-            "texture0": get_nvshader_location(self._glassy_border_shader, "texture0"),
-            "colDiffuse": get_nvshader_location(self._glassy_border_shader, "colDiffuse"),
-            "rectSize": get_nvshader_location(self._glassy_border_shader, "rectSize"),
-            "radius": get_nvshader_location(self._glassy_border_shader, "radius"),
-            "borderColor": get_nvshader_location(self._glassy_border_shader, "borderColor"),
-            "thickness": get_nvshader_location(self._glassy_border_shader, "thickness")
-        }
-        set_nvshader_value_vec4_tuple(self._glassy_border_shader, self._glassy_border_locs['colDiffuse'], (1.0, 1.0, 1.0, 1.0))
+        self._glassy_sdf_locs = create_locs(self._glassy_sdf_shader, loc_base_names)
 
         self._border_shader = RaylibShader.c_create_from_code(ShaderLibrary.BaseVertex.read_text(), ShaderLibrary.StandardBorder.read_text())
-        self._border_locs = {
-            "texture0": get_nvshader_location(self._border_shader, "texture0"),
-            "colDiffuse": get_nvshader_location(self._border_shader, "colDiffuse"),
-            "rectSize": get_nvshader_location(self._border_shader, "rectSize"),
-            "radius": get_nvshader_location(self._border_shader, "radius"),
-            "borderColor": get_nvshader_location(self._border_shader, "borderColor"),
-            "thickness": get_nvshader_location(self._border_shader, "thickness"),
-        }
-        set_nvshader_value_vec4_tuple(self._border_shader, self._border_locs['colDiffuse'], (1.0, 1.0, 1.0, 1.0),)
+        self._border_locs = create_locs(self._border_shader, loc_border_names)
+        self._glassy_border_shader = RaylibShader.c_create_from_code(ShaderLibrary.BaseVertex.read_text(), ShaderLibrary.GlassyBorder.read_text())
+        self._glassy_border_locs = create_locs(self._glassy_border_shader, loc_border_names)
 
         self._line_sdf_shader = RaylibShader.c_create_from_code(ShaderLibrary.BaseVertex.read_text(), ShaderLibrary.StandardLine.read_text())
-        self._line_sdf_locs = {
-            "p1": get_nvshader_location(self._line_sdf_shader, "p1"),
-            "p2": get_nvshader_location(self._line_sdf_shader, "p2"),
-            "thickness": get_nvshader_location(self._line_sdf_shader, "thickness"),
-            "radius": get_nvshader_location(self._line_sdf_shader, "radius"),
-            "lineColor": get_nvshader_location(self._line_sdf_shader, "lineColor"),
-            "bboxPos": get_nvshader_location(self._line_sdf_shader, "bboxPos"),
-            "bboxSize": get_nvshader_location(self._line_sdf_shader, "bboxSize"),
-        }
+        self._line_sdf_locs = create_locs(self._line_sdf_shader, loc_line_names)
 
         img = md.rl.gen_image_color(1, 1, color.White)
         self._blank_texture = md.rl.load_texture_from_image(img)
@@ -164,7 +140,6 @@ cdef class WindowRendererRaylib:
             except AttributeError:
                 print(f"Warning: Could not load function {func_name} from raylib backend")
         init_raylib_pointers(pointer_dict)
-        print(f"Successfully loaded {len(pointer_dict)} fast raylib functions.")
 
     cpdef void draw_sdf_rect(self, tuple pos, tuple size, object radii, tuple color, bint glassy = False):
         cdef float w = <float>size[0]
@@ -235,10 +210,10 @@ cdef class WindowRendererRaylib:
         if bbox_w <= 0.0 or bbox_h <= 0.0:
             return
 
-        cdef float r = color[0] / 255.0
-        cdef float g = color[1] / 255.0
-        cdef float b = color[2] / 255.0
-        cdef float a = (color[3] / 255.0) if len(color) > 3 else 1.0
+        cdef float r = <float>color[0] * INV_255
+        cdef float g = <float>color[1] * INV_255
+        cdef float b = <float>color[2] * INV_255
+        cdef float a = (<float>color[3] * INV_255) if len(color) > 3 else 1.0
 
         begin_nvshader_mode(self._line_sdf_shader)
         set_nvshader_value_vec2_tuple(self._line_sdf_shader, self._line_sdf_locs["p1"], (p1_x, p1_y))
@@ -277,52 +252,14 @@ cdef class WindowRendererRaylib:
         c_draw_texture_pro(source, <tuple>source_rec, dest, (0,0), angle, color)
         end_blend_mode()
 
-    cpdef blit_rect_vec(self, source, tuple coordinates, bint flip = True, tuple color = color.White, source_rect: RectLike | None = None, int mode = 0):
-        if source_rect: source_rec = source_rect
-        elif flip: source_rec = (0, 0, source.width, -source.height)
-        else: source_rec = (0, 0, source.width, source.height)
-        begin_blend_mode(mode or md.rl.BlendMode.BLEND_ALPHA)
-        c_draw_texture_rec(source, source_rec, coordinates, color)
-        end_blend_mode()
-
-    cpdef blit_sdf(self, source, tuple dest, object radii, bint flip = True, int mode = 0):
-        if isinstance(radii, int | float): radii = (radii, radii, radii, radii)
-        self._begin_sdf(dest[2], dest[3], <tuple>radii)
-        self.blit_rect_pro(source, dest, flip, mode=mode)
-        self._end_shader()
-
-    cpdef blit_sdf_vec(self, source, tuple coordinates, object radii, bint flip = True, int mode = 0):
-        if isinstance(radii, int | float): radii = (radii, radii, radii, radii)
-        self._begin_sdf(source.width, source.height, <tuple>radii)
-        self.blit_rect_vec(source, coordinates, flip, mode=mode)
-        self._end_shader()
-
-    cpdef blit_glassy_sdf_vec(self, source, tuple coordinates, object radii, bint flip = True, int mode = 0):
-        if isinstance(radii, int | float): radii = (radii, radii, radii, radii)
-        self._begin_glassy_sdf(source.width, source.height, <tuple>radii)
-        self.blit_rect_vec(source, coordinates, flip, mode=mode)
-        self._end_shader()
-
-    cpdef fast_blit_sdf_vec(self, source, tuple coordinates, object radii, bint flip = True, tuple color = color.White):
-        if isinstance(radii, int | float): radii = (radii, radii, radii, radii)
-        self._begin_sdf(source.width, source.height, <tuple>radii)
-        self.fast_blit_pro(source, coordinates, flip, color = color)
-        self._end_shader()
-
-    cpdef fast_blit_glassy_sdf_vec(self, source, tuple coordinates, object radii, bint flip = True, tuple color = color.White):
-        if isinstance(radii, int | float): radii = (radii, radii, radii, radii)
-        self._begin_glassy_sdf(source.width, source.height, <tuple>radii)
+    cpdef fast_blit_sdf_vec(self, source, tuple coordinates, tuple radii, bint flip = True, tuple color = color.White):
+        self._begin_sdf(source.width, source.height, radii)
         self.fast_blit_pro(source, coordinates, flip, color = color)
         self._end_shader()
 
     cpdef blit_borders(self, source, tuple dest_rect, tuple radii, tuple border_color, tuple color = color.White, double thickness = 1, bint flip = True, int mode = 0):
         self._begin_borders(dest_rect[2], dest_rect[3], radii, border_color, thickness)
         self.blit_rect_pro(source, dest_rect, flip, color, mode=mode)
-        self._end_shader()
-
-    cpdef blit_borders_vec(self, source, tuple coordinates, tuple radii, tuple border_color, tuple color = color.White, double thickness = 1, bint flip = True):
-        self._begin_borders(source.width, source.height, radii, border_color, thickness)
-        self.blit_rect_vec(source, coordinates, flip, color)
         self._end_shader()
 
     cpdef fast_blit_borders_vec(self, source, tuple coordinates, tuple radii, tuple border_color, double thickness = 1, bint flip = True):
@@ -337,66 +274,71 @@ cdef class WindowRendererRaylib:
 
     # === Shaders ===
     cpdef _begin_sdf(self, float width, float height, tuple radii):
-        cdef list list_radii
-        list_radii = list(radii)
-        minside = min(width, height) / 2
-        for i in range(4):
-            list_radii[i] = min(radii[i], minside)
-        begin_nvshader_mode(self._sdf_shader)
-        set_nvshader_value_vec2_tuple(self._sdf_shader, self._sdf_locs['rectSize'], (width, height))
-        set_nvshader_value_vec4_tuple(self._sdf_shader, self._sdf_locs['radius'], tuple(list_radii))
-
+        self._apply_sdf_shader(self._sdf_shader, self._sdf_locs, width, height, radii)
     cpdef _begin_glassy_sdf(self, float width, float height, tuple radii):
-        cdef list list_radii
-        list_radii = list(radii)
-        minside = min(width, height) / 2.0
-        for i in range(4):
-            list_radii[i] = min(radii[i], minside)
-        begin_nvshader_mode(self._glassy_sdf_shader)
-        set_nvshader_value_vec2_tuple(self._glassy_sdf_shader, self._glassy_sdf_locs['rectSize'], (width, height))
-        set_nvshader_value_vec4_tuple(self._glassy_sdf_shader, self._glassy_sdf_locs['radius'], tuple(list_radii))
+        self._apply_sdf_shader(self._glassy_sdf_shader, self._glassy_sdf_locs, width, height, radii)
 
-    cpdef _begin_glassy_borders(self, double width, double height, tuple radii, tuple border_color, double thickness):
-        begin_nvshader_mode(self._glassy_border_shader)
-        cdef list list_radii
-        list_radii = list(radii)
-        minside = min(width, height) / 2.0
-        for i in range(4):
-            list_radii[i] = min(radii[i], minside)
-        cdef Vector2 rec_size
-        rec_size = Vector2.new(width, height)
-        set_nvshader_value_vec2_nvvec(self._glassy_border_shader, self._glassy_border_locs['rectSize'], rec_size)
-        set_nvshader_value_vec4_tuple(self._glassy_border_shader, self._glassy_border_locs['radius'], tuple(list_radii))
-        r, g, b, a = 255, 255, 255, 255
-        if hasattr(border_color, 'r'):
-            r, g, b, a = border_color.r, border_color.g, border_color.b, border_color.a
-        elif len(border_color) >= 3:
-            r, g, b = border_color[0], border_color[1], border_color[2]
-            if len(border_color) > 3: a = border_color[3]
-        b_color_vec = (r/255, g/255, b/255, a/255)
-        set_nvshader_value_vec4_tuple(self._glassy_border_shader, self._glassy_border_locs['borderColor'], b_color_vec)
-        set_nvshader_value_float(self._glassy_border_shader, self._glassy_border_locs['thickness'], <float>thickness)
+    cdef inline void _apply_sdf_shader(
+        self,
+        RaylibShader shader,
+        dict locs,
+        float width,
+        float height,
+        tuple radii
+    ):
+        cdef float minside = (width if width < height else height) * 0.5
+        cdef float r1 = <float>radii[0]
+        cdef float r2 = <float>radii[1]
+        cdef float r3 = <float>radii[2]
+        cdef float r4 = <float>radii[3]
+        if r1 > minside: r1 = minside
+        if r2 > minside: r2 = minside
+        if r3 > minside: r3 = minside
+        if r4 > minside: r4 = minside
+        begin_nvshader_mode(shader)
+        set_nvshader_value_vec2_nums(shader, locs['rectSize'], width, height)
+        set_nvshader_value_vec4_nums(shader, locs['radius'], r1, r2, r3, r4)
+
+    cdef inline void _apply_borders_shader(
+        self,
+        RaylibShader shader,
+        dict locs,
+        double width,
+        double height,
+        tuple radii,
+        tuple border_color,
+        double thickness
+    ):
+        cdef Py_ssize_t b_len = len(border_color)
+        if b_len < 3:
+            raise ValueError(f"Incorrect border color value: {border_color}")
+
+        cdef float r = <float>border_color[0] * INV_255
+        cdef float g = <float>border_color[1] * INV_255
+        cdef float b = <float>border_color[2] * INV_255
+        cdef float a = (<float>border_color[3] * INV_255) if b_len > 3 else 1.0
+
+        cdef float minside = (width if width < height else height) * 0.5
+        cdef float r1 = <float>radii[0]
+        cdef float r2 = <float>radii[1]
+        cdef float r3 = <float>radii[2]
+        cdef float r4 = <float>radii[3]
+        if r1 > minside: r1 = minside
+        if r2 > minside: r2 = minside
+        if r3 > minside: r3 = minside
+        if r4 > minside: r4 = minside
+
+        begin_nvshader_mode(shader)
+        set_nvshader_value_vec2_nums(shader, locs['rectSize'], width, height)
+        set_nvshader_value_vec4_nums(shader, locs['radius'], r1, r2, r3, r4)
+        set_nvshader_value_vec4_nums(shader, locs['borderColor'], r, g, b, a)
+        set_nvshader_value_float(shader, locs['thickness'], <float>thickness)
 
     cpdef _begin_borders(self, double width, double height, tuple radii, tuple border_color, double thickness):
-        begin_nvshader_mode(self._border_shader)
-        cdef list list_radii
-        list_radii = list(radii)
-        minside = min(width, height) / 2.0
-        for i in range(4):
-            list_radii[i] = min(radii[i], minside)
-        cdef Vector2 rec_size
-        rec_size = Vector2.new(width, height)
-        set_nvshader_value_vec2_nvvec(self._border_shader, self._border_locs['rectSize'], rec_size)
-        set_nvshader_value_vec4_tuple(self._border_shader, self._border_locs['radius'], tuple(list_radii))
-        r, g, b, a = 255, 255, 255, 255
-        if hasattr(border_color, 'r'):
-            r, g, b, a = border_color.r, border_color.g, border_color.b, border_color.a
-        elif len(border_color) >= 3:
-            r, g, b = border_color[0], border_color[1], border_color[2]
-            if len(border_color) > 3: a = border_color[3]
-        b_color_vec = (r/255, g/255, b/255, a/255)
-        set_nvshader_value_vec4_tuple(self._border_shader, self._border_locs['borderColor'], b_color_vec)
-        set_nvshader_value_float(self._border_shader, self._border_locs['thickness'], <float>thickness)
+        self._apply_borders_shader(self._border_shader, self._border_locs, width, height, radii, border_color, thickness)
+
+    cpdef _begin_glassy_borders(self, double width, double height, tuple radii, tuple border_color, double thickness):
+        self._apply_borders_shader(self._glassy_border_shader, self._glassy_border_locs, width, height, radii, border_color, thickness)
 
     cdef inline void _end_shader(self) noexcept: end_shader_mode()
 
@@ -410,7 +352,7 @@ cdef class WindowRendererRaylib:
     cdef inline int c_get_height(self) noexcept: return md.rl.get_screen_height()
 
     cpdef tuple get_size_tuple(self): return self.c_get_tuple_size()
-    cpdef Vector2 get_size_nvvec(self): return self.c_get_nvvec_size()
+    cpdef Vector2 get_size(self): return self.c_get_nvvec_size()
 
     cpdef int get_width(self): return md.rl.get_screen_width()
     cpdef int get_height(self): return md.rl.get_screen_height()
@@ -430,13 +372,11 @@ cdef class WindowRendererPygame:
     @staticmethod
     def create_initialized(window, screen):
         cdef WindowRendererPygame self = WindowRendererPygame.__new__(WindowRendererPygame)
-        check_singleton()
         self.window = screen
         self._init_base(window)
         return self
 
     def __init__(self, title, size, root, flags = 0, **kwargs):
-        check_singleton()
         self._init_window(title, size, flags)
         self._init_base(root)
 
@@ -456,7 +396,7 @@ cdef class WindowRendererPygame:
 
     cpdef int get_width(self): return self.c_get_width()
     cpdef int get_height(self): return self.c_get_height()
-    cpdef Vector2 get_size_nvvec(self): return self.c_get_nvvec_size()
+    cpdef Vector2 get_size(self): return self.c_get_nvvec_size()
     cpdef tuple get_size_tuple(self): return self.c_get_tuple_size()
 
     # === Misc ===
