@@ -10,7 +10,7 @@ from nevu_ui.core import (
     RadialPosition,
 )
 from nevu_ui.core.annotations import RGBLike
-from nevu_ui.presentation import color as nv_color
+from nevu_ui.presentation import color
 
 _gradient_invert_dict = {
     LinearSide.Right: LinearSide.Left,
@@ -248,23 +248,11 @@ class GradientPygame:
                 col, weight = item, 1.0
             else:
                 raise ValueError(f"Gradient color has invalid structure: {item}.")
-
-            if isinstance(col, str):
-                try:
-                    color_tuple = getattr(nv_color, col.capitalize())
-                except AttributeError:
-                    raise ValueError(f"Unsupported color name: '{col}'.")
-                correct_colors.append((color_tuple, weight))
-
-            elif (
-                isinstance(col, (tuple, list))
-                and 3 <= len(col) <= 4
-                and all(isinstance(c, int | float) and 0 <= c <= 255 for c in col)
-            ):
+            if color.is_rgb_like(col):
                 correct_colors.append((tuple(col), weight))
             else:
                 raise ValueError(
-                    "Each color must be a tuple of 3 or 4 integers (RGB/RGBA), a valid color name, or a tuple of (color, weight)."
+                    "Each color must be a RGB like tuple, or a tuple of (color, weight)."
                 )
         return correct_colors
 
