@@ -4,7 +4,7 @@ import nevu_ui.core.modules as md
 from nevu_ui.core.enums import Backend, PressType
 from nevu_ui.cython.vector2 import Vector2
 from nevu_ui.cython.raylib.raylib import get_mouse_position, is_mouse_button_down, is_mouse_button_pressed, is_mouse_button_up
-
+from typing import TYPE_CHECKING
 
 class _BaseMouse:
     __slots__ = (
@@ -143,8 +143,8 @@ class PygameMouse(_BaseMouse):
         elif self.left_up:
             self.dragging = False
         mouse = md.pygame.mouse
-        pg_pos = mouse.get_pos()
-        self.pos = Vector2.from_xy(pg_pos[0], pg_pos[1])
+        pos = mouse.get_pos()
+        self.pos.update(pos[0], pos[1])
         pressed = mouse.get_pressed()
 
         if events and len(events) != 0:
@@ -207,28 +207,45 @@ class RaylibMouse(_BaseMouse):
                 states[i] = PressType.Still if is_up else PressType.Up
 
         screen_pos = get_mouse_position()
-        pos = self.pos
-        pos.x = screen_pos.x
-        pos.y = screen_pos.y
+        self.pos.update(screen_pos.x, screen_pos.y)
 
+class _MouseProxyImpl:
+    __slots__ = ("_backend_mouse",)
+    def __init__(self) -> None:
+        self._backend_mouse: _BaseMouse | None = None
 
-def set_mouse(backend: Backend):
-    global mouse
-    if not isinstance(mouse, UnselectedMouse):
-        mouse = UnselectedMouse()
-    mouse.select(backend)
-
-@final
-class UnselectedMouse(_BaseMouse):
-    def __init__(self): ...
-
-    def select(self, backend: Backend):
+    def select(self, backend: Backend) -> None:
         match backend:
             case Backend.Pygame:
-                self.__class__ = PygameMouse
+                self._backend_mouse = PygameMouse()
             case Backend.RayLib:
-                self.__class__ = RaylibMouse
-        self.__init__()
+                self._backend_mouse = RaylibMouse()
+
+    def _get_initialized_error(self):
+        return RuntimeError("Mouse backend was not initialized! Call select() first.")
+
+    def update(self, events: list | None = None) -> None:
+        if self._backend_mouse is None:
+            raise self._get_initialized_error()
+        self._backend_mouse.update(events)
+
+    def __getattr__(self, name: str):
+        if self._backend_mouse is None:
+            raise self._get_initialized_error()
+        return getattr(self._backend_mouse, name)
+
+    def __setattr__(self, name: str, value) -> None:
+        if name == "_backend_mouse":
+            object.__setattr__(self, name, value)
+            return
+        if self._backend_mouse is None:
+            raise self._get_initialized_error()
+        setattr(self._backend_mouse, name, value)
 
 
-mouse: _BaseMouse = UnselectedMouse()  # type: ignore
+if TYPE_CHECKING:
+    class _MouseProxy(_BaseMouse):
+        def select(self, backend: Backend) -> None: ...
+    mouse: _MouseProxy
+else:
+    mouse = _MouseProxyImpl()
