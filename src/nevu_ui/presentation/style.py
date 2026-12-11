@@ -2,31 +2,17 @@ from __future__ import annotations
 import copy
 import pathlib as pl
 import weakref
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any, Unpack, final
+
 from nevu_ui.assets.font import FontLibrary
+from nevu_ui.core.annotations import AnyColor
+from nevu_ui.core.classes import StateVariable
+from nevu_ui.core.enums import Align, HoverState
 from nevu_ui.core.size import _SizeRule
 from nevu_ui.presentation import color
 from nevu_ui.presentation.animations.presets import smootherstep
-from ._style_typed import _TypedStyle, _StyleParams
-
-#TypedGen: START
-
-#IMPORTS
-from collections.abc import Callable
-
-from typing import (
-    TYPE_CHECKING,
-    Any,
-    Iterator,
-    TypeVar,
-    Unpack,
-    final,
-)
-
-from nevu_ui.core.annotations import RGBLike, RGBA
-from nevu_ui.core.enums import Align, HoverState, Malign
-from nevu_ui.core.classes import StateVariable
-
 from nevu_ui.presentation.theme import (
     ColorSubTheme,
     ColorTheme,
@@ -34,64 +20,8 @@ from nevu_ui.presentation.theme import (
     PairColorRole,
     SubThemeRole,
 )
+from ._style_typed import _TypedStyle, _StyleParams
 
-if TYPE_CHECKING:
-    from nevu_ui.rendering.gradient import Gradient
-    from nevu_ui.rendering.pygame.gradient import GradientPygame
-    from nevu_ui.rendering.raylib.gradient import GradientRaylib
-
-#BEFORE
-T = TypeVar("T")
-type SVar[T] = T | StateVariable[T]
-
-#HINTFLAGS
-"WDO SVar"
-
-#HINTS
-border_radius: float | tuple[float, float, float, float]
-br: float | tuple[float, float, float, float]
-border_width: float
-bw: float
-font_size: float
-fs: float
-font_name: str
-font_path: str
-fn: str
-align_x: Align | Malign
-align_y: Align | Malign
-text_align_x: Align | Malign
-text_align_y: Align | Malign
-bg_image: str
-background_image: str
-colortheme: ColorTheme
-gradient: GradientPygame | GradientRaylib | Gradient
-font_role: PairColorRole
-color_role: SubThemeRole
-subtheme_role: SubThemeRole
-background_color: RGBLike
-bg_color: RGBLike
-border_color: RGBLike
-bd_color: RGBLike
-font_color: RGBLike
-fn_color: RGBLike
-transition_time: float
-tt: float
-t_time: float
-transition_easing: Callable
-te: Callable
-t_easing: Callable
-alt: bool
-inverted: bool
-glass_like: bool
-glassy: bool
-ripple: bool
-ripple_effect: bool
-bg_variant: bool
-
-#NAME
-"Style"
-
-#TypedGen: END
 
 @dataclass(slots=True)
 class _StyleParam:
@@ -101,6 +31,8 @@ class _StyleParam:
     modified: bool = False
     name: str = "unknown"
     convertor: Callable | None = None
+    typehint: Any = None
+    attr_type: Any = None
 
     def set(self, value: Any) -> None:
         if not isinstance(value, self.value_type | StateVariable):
@@ -192,6 +124,7 @@ class Style(_TypedStyle):
         self._handle_kwargs(**kwargs)
 
     def _add_params(self) -> None:
+        from nevu_ui.rendering.gradient import Gradient
         from nevu_ui.rendering.pygame.gradient import GradientPygame
         from nevu_ui.rendering.raylib.gradient import GradientRaylib
 
@@ -201,9 +134,9 @@ class Style(_TypedStyle):
 
         add_param = self._add_param
 
-        add_param("br", "border_radius", param=Param((0, 0, 0, 0), Number | tuple, _validate_br, convertor=_convert_br))
-        add_param("bw", "border_width", param=Param(1, Number, _validate_bw))
-        add_param("fs", "font_size", param=Param(20, Number | _SizeRule, _validate_fs))
+        add_param("br", "border_radius", param=Param((0, 0, 0, 0), Number | tuple, _validate_br, convertor=_convert_br, typehint=float | tuple[float, float, float, float], attr_type=tuple[float, float, float, float]))
+        add_param("bw", "border_width", param=Param(1, Number, _validate_bw, typehint=float))
+        add_param("fs", "font_size", param=Param(20, Number | _SizeRule, _validate_fs, typehint=float | _SizeRule))
         add_param("fn", "font_path", "font_name", param=Param(FontLibrary.InterRegular, str, _validate_path))
         add_param("align_x", param=Param(Align.CENTER, Align))
         add_param("align_y", param=Param(Align.CENTER, Align))
@@ -211,14 +144,14 @@ class Style(_TypedStyle):
         add_param("text_align_y", param=Param(Align.CENTER, Align))
         add_param("bg_image", "background_image", param=Param(None, str | NoneType, _validate_path))
         add_param("colortheme", param=Param(copy.copy(ColorThemeLibrary.material3_dark), ColorTheme))
-        add_param("gradient", param=Param(None, GradientPygame | GradientRaylib | NoneType))
+        add_param("gradient", param=Param(None, GradientPygame | GradientRaylib | NoneType, typehint=Gradient | GradientPygame | GradientRaylib | None))
         add_param("color_role", param=Param(None, SubThemeRole | None))
         add_param("subtheme_role", param=Param(None, SubThemeRole | None))
         add_param("font_role", param=Param(PairColorRole.InverseSurface, PairColorRole))
-        add_param("bg_color", "background_color", param=Param(None, tuple | NoneType, _validate_color, convertor=_convert_color))
-        add_param("bd_color", "border_color", param=Param(None, tuple | NoneType, _validate_color, convertor=_convert_color))
-        add_param("fn_color", "font_color", param=Param(None, tuple | NoneType, _validate_color, convertor=_convert_color))
-        add_param("t_time", "transition_time", param=Param(0.15, Number, _validate_tt))
+        add_param("bg_color", "background_color", param=Param(None, tuple | NoneType, _validate_color, convertor=_convert_color, typehint=AnyColor | None))
+        add_param("bd_color", "border_color", param=Param(None, tuple | NoneType, _validate_color, convertor=_convert_color, typehint=AnyColor | None))
+        add_param("fn_color", "font_color", param=Param(None, tuple | NoneType, _validate_color, convertor=_convert_color, typehint=AnyColor | None))
+        add_param("t_time", "transition_time", param=Param(0.15, Number, _validate_tt, typehint=float))
         add_param("t_easing", "transition_easing", param=Param(smootherstep, Callable))
         add_param("alt", "inverted", param=Param(False, bool))
         add_param("glass_like", "glassy", param=Param(False, bool))
@@ -250,14 +183,14 @@ class Style(_TypedStyle):
             return subtheme.on_color if self.bg_variant else subtheme.on_container
         return subtheme.color if self.bg_variant else subtheme.container
 
-    def get_content_color(self, *, default: SubThemeRole | None = None):
-        return self.background_color if self.background_color is not None else self._get_color(default=default)
+    def get_content_color(self, *, default: SubThemeRole | None = None) -> RGBA:
+        return self.background_color if self.background_color is not None else self._get_color(default=default) #type: ignore
 
-    def get_border_color(self, *, default: SubThemeRole | None = None):
-        return self.border_color if self.border_color is not None else self._get_color(True, default=default)
+    def get_border_color(self, *, default: SubThemeRole | None = None) -> RGBA:
+        return self.border_color if self.border_color is not None else self._get_color(True, default=default) #type: ignore
 
-    def get_font_color(self):
-        return self.font_color if self.font_color is not None else self.get_pair_color(self.font_role)
+    def get_font_color(self) -> RGBA:
+        return self.font_color if self.font_color is not None else self.get_pair_color(self.font_role) #type: ignore
 
     def get_pair_color(self, pair_color_role: PairColorRole):
         pair = self.colortheme.get_pair(pair_color_role)
@@ -282,7 +215,7 @@ class Style(_TypedStyle):
             )
         item = self.__dict__.get("_params")
         if not item:
-            return
+            raise AttributeError(f"Unknown attribute {name}.")
         item = item.get(name)
         if not item:
             raise AttributeError(f"Unknown style param '{name}'")
@@ -393,9 +326,6 @@ class Style(_TypedStyle):
             param == other_param for param, other_param in zip(params, other_params)
         )
         return params_equal and self._state == other._state
-
-    def __hash__(self) -> int:
-        return id(self)
 
 
 _hstate_to_state = {
