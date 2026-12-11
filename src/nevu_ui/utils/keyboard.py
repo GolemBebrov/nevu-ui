@@ -3,7 +3,7 @@ import functools
 import nevu_ui.core.modules as md
 from nevu_ui.core.enums import Backend
 from nevu_ui.cython.raylib.raylib import is_key_down, is_key_pressed, is_key_up
-
+from typing import TYPE_CHECKING
 
 class _BaseKeyboard:
     def update(self): ...
@@ -19,7 +19,7 @@ def _keyboard_initialised_only(func):
     return wrapper
 
 
-class PygameKeyboard:
+class PygameKeyboard(_BaseKeyboard):
     def __init__(self):
         self._keys_now = None
         self._keys_prev = None
@@ -48,7 +48,7 @@ class PygameKeyboard:
         return not self._keys_now[key] and self._keys_prev[key]
 
 
-class RaylibKeyboard:
+class RaylibKeyboard(_BaseKeyboard):
     def __init__(self): ...
     def update(self): ...
 
@@ -64,24 +64,42 @@ class RaylibKeyboard:
         """USE RAYLIB OR NEVU UI KEYS"""
         return is_key_up(key)
 
+class _KeyboardProxyImpl:
+    __slots__ = ("_backend_keyboard",)
+    def __init__(self) -> None:
+        self._backend_keyboard: _BaseKeyboard | None = None
 
-def set_keyboard(backend: Backend):
-    global keyboard
-    if not isinstance(keyboard, UnselectedKeyboard):
-        keyboard = UnselectedKeyboard()
-    keyboard.select(backend)
-
-
-class UnselectedKeyboard(_BaseKeyboard):
-    def __init__(self): ...
-
-    def select(self, backend: Backend):
+    def select(self, backend: Backend) -> None:
         match backend:
             case Backend.Pygame:
-                self.__class__ = PygameKeyboard  # type: ignore
+                self._backend_keyboard = PygameKeyboard()
             case Backend.RayLib:
-                self.__class__ = RaylibKeyboard  # type: ignore
-        self.__init__()
+                self._backend_keyboard = RaylibKeyboard()
 
+    def _get_initialized_error(self):
+        return RuntimeError("Keyboard backend was not initialized! Call select() first.")
 
-keyboard: _BaseKeyboard = UnselectedKeyboard()  # type: ignore
+    def update(self) -> None:
+        if self._backend_keyboard is None:
+            raise self._get_initialized_error()
+        self._backend_keyboard.update()
+
+    def __getattr__(self, name: str):
+        if self._backend_keyboard is None:
+            raise self._get_initialized_error()
+        return getattr(self._backend_keyboard, name)
+
+    def __setattr__(self, name: str, value) -> None:
+        if name == "_backend_keyboard":
+            object.__setattr__(self, name, value)
+            return
+        if self._backend_keyboard is None:
+            raise self._get_initialized_error()
+        setattr(self._backend_keyboard, name, value)
+
+if TYPE_CHECKING:
+    class _KeyboardProxy(_BaseKeyboard):
+        def select(self, backend: Backend) -> None: ...
+    keyboard: _KeyboardProxy
+else:
+    keyboard = _KeyboardProxyImpl()
