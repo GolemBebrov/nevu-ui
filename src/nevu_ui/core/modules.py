@@ -1,32 +1,27 @@
+from __future__ import annotations
 from nevu_ui.core.enums import Backend
-from nevu_ui.core.state import nevu_state
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from nevu_ui.window import Window
 
 rl = None
-raylib = None
 pygame = None
 
-
-def init_modules():
+def init_modules(window: Window):
     global rl, pygame
-    dtype = nevu_state.window.backend
-    if dtype == Backend.RayLib:
+    backend = window.backend
+    if backend == Backend.RayLib:
         try:
             import pyray
-
             rl = pyray
-            import raylib
-
-            raylib = raylib
-
         except ImportError:
             raise ImportError(
                 "Raylib is not installed, raylib backend is not available."
                 "try `pip install raylib`"
             )
-    if dtype == Backend.Pygame:
+    if backend == Backend.Pygame:
         try:
             import pygame
-
             if not hasattr(pygame, "IS_CE"):
                 raise ImportError
         except ImportError:
