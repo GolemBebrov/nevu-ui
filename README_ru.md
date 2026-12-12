@@ -2,10 +2,8 @@
   <img src="assets/title.png" alt="Nevu UI Intro Banner" width="800" />
 </p>
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-orange.svg)](LICENSE)
-[![Документация](https://img.shields.io/badge/docs-nevu--docs-blue.svg)](https://golembebrov.github.io/nevu-docs/)
-
-<a href="https://golembebrov.github.io/nevu-docs/">Документация</a>
+[![License: MIT](https://img.shields.io/badge/Лицензия-MIT-orange.svg)](LICENSE)
+[![Документация](https://img.shields.io/badge/Документация-blue.svg)](https://golembebrov.github.io/nevu-docs/)
 
 **Nevu UI** - это `Python` библиотека для создания интерфейсов в играх и приложениях на базе `pygame` и `raylib`
 ### Возможности:
