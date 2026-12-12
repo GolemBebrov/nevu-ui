@@ -179,9 +179,14 @@ if __name__ == "__main__":
     *   `auto`: automatic sizing based on content.
 ### Animations:
   **25+ different animations**
-  * 2 animation modes:
-      *   **Start:** runs once after the animation has loaded. <br>```widget.animation_manager.add_start_animation(...)```
-      *   **Continuous:** runs infinitely and in a loop. <br>```widget.animation_manager.add_continuous_animation(...)```
+  * Reactive `AnimationManager`:
+    ```python
+    import nevu_ui as ui
+    manager = ui.animations.AnimationManager()
+    anim = ui.animations.Vector2Animation(ui.Vector2(0, 0), ui.Vector2(50, 0), 0.15, ui.animations.ease_out_quad)
+    manager.bind(ui.Bind.Hover, ui.AnimType.Position, anim)
+    ```
+    
   * 4 kinds of animations:
       1. `Vector2Animation`: a vector animation<br>Example: from (0, 0) to (10, 10)
       2. `FloatAnimation`: a numeric animation<br>Example: from 10 to 5.5
