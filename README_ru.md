@@ -1,28 +1,25 @@
 <p align="center">
-  <img src="assets/title.png" alt="Nevu UI Intro Banner" width="800" />
+  <img src="assets/title.png" alt="Nevu UI Intro Banner" width="600">
 </p>
 
 [![License: MIT](https://img.shields.io/badge/Лицензия-MIT-orange.svg)](LICENSE)
 [![Документация](https://img.shields.io/badge/Документация-blue.svg)](https://golembebrov.github.io/nevu-docs/)
+[![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Звёзды](https://img.shields.io/github/stars/GolemBebrov/nevu-ui?label=Звёзды&logo=github&color=gold)](https://github.com/GolemBebrov/nevu-ui/stargazers)
+[![Last Commit](https://img.shields.io/github/last-commit/GolemBebrov/nevu-ui?label=Обновлено&logo=github)](https://github.com/GolemBebrov/nevu-ui/commits/main)
+[![PyPI Version](https://img.shields.io/pypi/v/nevu-ui?color=blue&logo=pypi&logoColor=white)](https://pypi.org/project/nevu-ui/)
 
 **Nevu UI** - это `Python` библиотека для создания интерфейсов в играх и приложениях на базе `pygame` и `raylib`
 ### Возможности:
 *   **Верстка:** набор макетов и виджетов для создания самого интерфейса
 *   **Стилизация:** хранилище графических настроек `Style`, а также цветовые темы 
 *   **Анимации:** можно привязать анимации разных типов к какому либо действию 
-*   **Мульти Парадигменность** поддерживаются декларативная и императивная парадигмы создания интерфейсов одновременно
-*   **Мульти Бекэндность**: поддерживаются `pyray` и `pygame-ce`
-*   **Встраиваемость**: можно встроить интерфейс уже в готовую программу и контролировать обновление/отрисовку самостоятельно
----
+*   **Мультипарадигменность:** поддерживаются декларативная и императивная парадигмы создания интерфейсов
+*   **Несколько бекендов:** поддерживаются `pyray`(т.е. `raylib`) и `pygame-ce`
+*   **Встраиваемость:** можно встроить интерфейс уже в готовую программу и контролировать обновление/отрисовку самостоятельно
 
-<br>
-
-<p align="left">
-  <img src="assets/RU/separator_examples.png" alt="Style banner" width="600" />
-</p>
-
----
-
+# Примеры:
+    
 ![Пример1](assets/test_grid.png)
 
 ---
@@ -33,124 +30,110 @@
 
 ![Пример3](assets/showcase.webp)
 
----
-
-### **Примеры кода**
-<h3>Декларативный:</h3>
+## **Примеры кода**
+### Декларативный:
 
 ```python
 import pygame
-
-# Импортируем nevu-ui
 import nevu_ui as ui
 
 pygame.init()
 
-window = ui.Window(size = (400, 300), title = "nevu-window")
+# Главное окно приложения
+window = ui.Window(size=(400, 300), title="nevu-window")
 
-# Создаем стиль с какими либо визуальными параметрами
-style = ui.Style(border_radius = 20, colortheme = ui.ColorThemeLibrary.material3_dark)
+# Стиль с какими либо визуальными параметрами
+style = ui.Style(
+    border_radius=20,
+    colortheme=ui.ColorThemeLibrary.material3_dark
+)
 
-# Создаем главное меню
-menu = ui.Menu(window, size = ui.fill_all, style = style,
-    # Создаем сетку 3x3
-    main_layout = ui.Grid(
-        {
-            (2, 2): ui.Button( # Создаем кнопку в ячейке 2, 2 (считая с 1)
-                text = "Click me!",
-                function = lambda: print("You clicked!"),
-                size = (50 % ui.fill, 20 % ui.fill),
-                style = style
+# Главный контейнер
+menu = ui.Menu(window, size=ui.fill_all, style=style,
+    main_layout=ui.Grid(
+        {   
+            # Создаем кнопку внутри ячейки 2, 2 (считая с 1)
+            (2, 2): ui.Button( 
+                text="Click me!",
+                function=lambda: print("You clicked!"),
+                size=(50%ui.fill, 20%ui.fill),
+                style=style
             )
         },
-        size = ui.fill_all,
-        row = 3,
-        column = 3
+        size=ui.fill_all,
+        row=3,
+        column=3
     )
 )
 
 if __name__ == "__main__":
-    app = ui.Manager(window, [menu])
-    app.run() # Запускаем главный цикл
+    app = ui.Manager(window, menu)
+    app.run()
 ```
 
-<h3>Императивный:</h3>
+### Императивный:
 
 ```python
 import pygame
-
-# Импортируем nevu-ui
 import nevu_ui as ui
 
 pygame.init()
 
-# Создаем главное окно приложения
-window = ui.Window(size = (400, 300), title = "nevu-window")
+# Главное окно приложения
+window = ui.Window(size=(400, 300), title="nevu-window")
 
-# Создаем стиль с какими либо визуальными параметрами
+# Стиль с какими либо визуальными параметрами
 style = ui.Style(
-    border_radius = 20,
-    colortheme = ui.ColorThemeLibrary.material3_dark
+    border_radius=20,
+    colortheme=ui.ColorThemeLibrary.material3_dark
 )
 
-# Создаем начальный контейнер
-menu = ui.Menu(window, size = (100 % ui.vw, 100 % ui.vh), style = style)
+# Главный контейнер
+menu = ui.Menu(window, size=(100%ui.vw, 100%ui.vh), style=style)
 
-# Создаем сетку 3x3
-grid = ui.Grid(size = ui.fill_all, row = 3, column = 3)
+grid = ui.Grid(size=ui.fill_all, row=3, column=3)
 
 button = ui.Button(
-    text = "Click me!",
-    function = lambda: print("You clicked!"),
-    size = (50 % ui.fill, 20 % ui.fill),
-    style = style
+    text="Click me!",
+    function=lambda: print("You clicked!"),
+    size=(50%ui.fill, 20%ui.fill),
+    style=style
 )
 
-# Добавляем виджет в ячейку с координатами 2, 2 (считая от 1)
-grid.add_item(button, x = 2, y = 2)
+# Кладем кнопку в ячейку с координатами 2, 2 (считая от 1)
+grid.add_item(button, x=2, y=2)
 
-# Передаем сетку в меню
 menu.main_layout = grid
 
 if __name__ == "__main__":
     while True:
         events = pygame.event.get()
 
-        # Обновляем окно
         window.update(events)
 
-        # Обновляем и отрисовываем menu
         menu.update()
         menu.draw()
 
         pygame.display.update()
 ```
 
-
 ### Результат обоих примеров:
 ![Пример1](assets/result.png)
 
-
-<br>
-
-<p align="left">
-  <img src="assets/RU/separator_features.png" alt="Style banner" width="600" />
-</p>
-
----
-
-**Правила размера:** это относительные величины для указания первоначального размера обьекта:
+# Особенности
+## **Правила размера:**
   ```python
   from nevu_ui import vw, fill, Widget
   Widget(size=(30%vw, 50%fill))
   ```
+  * Это относительные величины для указания первоначального размера обьекта
   * `vw`/`vh` - проценты ширины/высоты окна
   * `fillx`/`filly`/`fill` - проценты ширины/высоты/размера родителя, не работает в `Stack` и `Flex` макетах
   * `gcw`/`gch`/`gc` - проценты ширины/высоты/размера ячейки сетки, работает ТОЛЬКО внутри `Grid`
   * `auto` - авто определение на основе контента, пока что работает только в `Label`
-  * **На заметку**: можно добавить к любому правилу кроме `auto` префикс `c` в названии, например `cvw`, этот префикс означает что размер будет вычислен не из начального а из текущего размера
+  > **На заметку**: можно добавить к любому правилу кроме `auto` префикс `c` в названии, например `cvw`. Этот префикс означает что размер будет вычислен не из начального а из текущего размера
 
-**Анимации:**
+## **Анимации:**
   * Всего есть 4 вида анимаций:
   1. `Vector2Animation`: векторная анимация
   2. `FloatAnimation`: числовая анимация
@@ -167,14 +150,8 @@ if __name__ == "__main__":
   manager = anims.AnimationManager()
   manager.bind(Bind.Hover, AnimType.Position, animation)
   ```
-<br>
 
-<p align="left">
-  <img src="assets/RU/separator_installation.png" alt="Style banner" width="600" />
-</p>
-
----
-
+# Установка
 ## Зависимости:
   **`Python >= 3.12`**
   * Для Сборки:
@@ -192,66 +169,50 @@ if __name__ == "__main__":
  pip install "nevu-ui[all]"
  ```
 
-<br>
-
-<p align="left">
-  <img src="assets/RU/separator_status.png" alt="Style banner" width="600" />
-</p>
-
----
-
-### Список доступных элементов
-
+# Статус
+## Список доступных элементов
 ### **Макеты**
-
-*   `Grid` - базовая сетка
-*   `Row`
-*   `Column`
-*   `Scroll` - прокручивается при переполнении
-*   `HScroll`
-*   `VScroll`
-*   `Stack` - расширяется при добавлении предметов
-*   `HStack`
-*   `VStack`
-*   `Flex` - адаптивный макет
-*   `HFlex`
-*   `VFlex`
-*   `CheckBoxGroup`
+* `Grid` - базовая сетка
+* `Row`
+* `Column`
+* `Scroll` - прокручивается при переполнении
+* `HScroll`
+* `VScroll`
+* `Stack` - расширяется при добавлении предметов
+* `HStack`
+* `VStack`
+* `Flex` - адаптивный макет
+* `HFlex`
+* `VFlex`
+* `CheckBoxGroup` 
 
 ### **Виджеты**
+* `Widget`
+* `Button`
+* `Label`
+* `Input`
+* `EmptyWidget`
+* `Tooltip`
+* `ProgressBar`
+* `SliderBar`
+* `ElementSwitcher`
+* `CheckBox`
+* `Switch`
 
-*   `Widget`
-*   `Button`
-*   `Label`
-*   `Input`
-*   `EmptyWidget`
-*   `Tooltip`
-*   `ProgressBar`
-*   `SliderBar`
-*   `ElementSwitcher`
-*   `RectCheckBox`
-*   `Switch`
-
-### **Доступные бэкенды**
-
-*   `Pygame-ce`
-*   `RayLib`
+## **Доступные бэкенды**
+* `Pygame-ce`
+* `RayLib`
 
 ## Бэкенд эксклюзивы
-
 * `Эффект волны при клике` - **Raylib эксклюзив**
 
----
-
-<p align="left">
-  <img src="assets/RU/separator_add_info.png" alt="Style banner" width="600" />
-</p>
+# Дополнительная информация
 
 ## Лицензия:
-### Nevu UI распространяется под [лицензией MIT](LICENSE)
+Nevu UI распространяется под [лицензией MIT](LICENSE)
 
 ## Баги:
-### Если вы нашли баг то, пожалуйста, сообщите о нем в [Issues](https://github.com/GolemBebrov/nevu-ui/issues)
+Если вы нашли баг то, пожалуйста, сообщите о нем в [Issues](https://github.com/GolemBebrov/nevu-ui/issues)
 
 ## Об Авторе:
 #### **Почта:** bebrovgolem@gmail.com
