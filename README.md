@@ -1,14 +1,14 @@
 <div align="center">
 
-\[[English](README.md)\] \[[Русский](README_ru.md)\]
+\[[English](https://github.com/GolemBebrov/nevu-ui/blob/main/README.md)\] \[[Русский](https://github.com/GolemBebrov/nevu-ui/blob/main/README_ru.md)\]
 
 </div>
 
 <p align="center">
-  <img src="assets/title.png" alt="Nevu UI Intro Banner" width="600">
+  <img src="https://raw.githubusercontent.com/GolemBebrov/nevu-ui/main/assets/title.png" alt="Nevu UI Intro Banner" width="600">
 </p>
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-orange.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-orange.svg)](https://github.com/GolemBebrov/nevu-ui/blob/main/LICENSE)
 [![Documentation](https://img.shields.io/badge/Documentation-blue.svg)](https://golembebrov.github.io/nevu-docs/)
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Stars](https://img.shields.io/github/stars/GolemBebrov/nevu-ui?label=Stars&logo=github&color=gold)](https://github.com/GolemBebrov/nevu-ui/stargazers)
@@ -26,9 +26,9 @@
 
 # Examples:
 
-![Example 1](assets/test_grid.png)
-![Example 2](assets/test_main.png)
-![Example 3](assets/showcase.webp)
+![Example1](https://raw.githubusercontent.com/GolemBebrov/nevu-ui/main/assets/test_grid.png)
+![Example2](https://raw.githubusercontent.com/GolemBebrov/nevu-ui/main/assets/test_main.png)
+![Example3](https://raw.githubusercontent.com/GolemBebrov/nevu-ui/main/assets/showcase.webp)
 
 ## Code examples
 ### Declarative:
@@ -118,7 +118,7 @@ if __name__ == "__main__":
 ```
 
 ### Result of both examples:
-![Result](assets/result.png)
+![Result](https://raw.githubusercontent.com/GolemBebrov/nevu-ui/main/assets/result.png)
 
 # Specifics
 ## Size rules:
@@ -213,9 +213,9 @@ pip install "nevu-ui[all]"
 
 # Additional information
 ## License
-Nevu UI is distributed under the [MIT License](LICENSE)
+Nevu UI is distributed under the [MIT License](https://github.com/GolemBebrov/nevu-ui/blob/main/LICENSE)
 ## Bugs
-If you found a bug, please report it in [Issues](https://github.com/GolemBebrov/nevu-ui/issues)
+If you find a bug, please report it in [Issues](https://github.com/GolemBebrov/nevu-ui/issues)
 ## About the author
 **Email:** bebrovgolem@gmail.com<br>
-**Creator:** GolemBebrov / ГолемБебров
+**Creator:** GolemBebrov
