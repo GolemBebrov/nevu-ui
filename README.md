@@ -1,299 +1,215 @@
 <p align="center">
-  <img src="assets/title.png" alt="Nevu UI Intro Banner" width="800" />
+  <img src="assets/title.png" alt="Nevu UI Intro Banner" width="600">
 </p>
 
-![alt text](https://img.shields.io/badge/License:-MIT-orange.svg)
+[![License: MIT](https://img.shields.io/badge/License-MIT-orange.svg)](LICENSE)
+[![Documentation](https://img.shields.io/badge/Documentation-blue.svg)](https://golembebrov.github.io/nevu-docs/)
+[![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Stars](https://img.shields.io/github/stars/GolemBebrov/nevu-ui?label=Stars&logo=github&color=gold)](https://github.com/GolemBebrov/nevu-ui/stargazers)
+[![Last Commit](https://img.shields.io/github/last-commit/GolemBebrov/nevu-ui?label=Updated&logo=github)](https://github.com/GolemBebrov/nevu-ui/commits/main)
+[![PyPI Version](https://img.shields.io/pypi/v/nevu-ui?color=blue&logo=pypi&logoColor=white)](https://pypi.org/project/nevu-ui/)
 
-<a href="https://golembebrov.github.io/nevu-docs/">Nevu-UI Documentation</a>
+**Nevu UI** is a `Python` library for building interfaces in games and apps based on `pygame` and `raylib`
+### Features:
+*   **Layout:** a set of layouts and widgets for building the interface itself
+*   **Styling:** `Style` storage for graphical settings, as well as color themes
+*   **Animations:** you can bind different types of animations to an action
+*   **Multi-paradigm:** supports declarative and imperative paradigms for creating interfaces
+*   **Multiple backends:** supports `pyray` (i.e. `raylib`) and `pygame-ce`
+*   **Embeddable:** you can embed the interface into an existing program and control updating/drawing yourself
 
-**Nevu UI** is a GUI library for easily creating interfaces in `Python`, which provides a set of ready-made, customizable components and convenient tools for creating interfaces in games and applications.
+# Examples:
 
-### Key features:
-*   **Layouts:** Containers that automatically position elements inside themselves, for example `Grid`, `VScroll`.
-*   **Widgets:** Ready-made graphical elements, for example `Button`, `Label`, `Input`.
-*   **Styling:** Customization of the widgets' appearance via `Style` to suit your needs.
-*   **Animations:** Support for animations via `AnimationManager`.
-*   **Different UI creation modes** Support for declarative and imperative creation, with the ability to combine them.
-*   **Multiple backends**: Support for `Raylib` and `Pygame`
-*   **Easy integration:** Ability to embed `nevu-ui` into an existing game or application using `InitializedWindow`.
----
+![Example 1](assets/test_grid.png)
+![Example 2](assets/test_main.png)
+![Example 3](assets/showcase.webp)
 
-
-<br>
-
-<p align="left">
-  <img src="assets/EN/separator_examples.png" alt="Style banner" width="600" />
-</p>
-
----
-
-![Example1](assets/test_grid.png)
-
----
-
-![Example2](assets/test_main.png)
-
---- 
-
-![Example3](assets/showcase.webp)
-
----
-
-### Example: Button in a 3x3 Grid
-<h3>Declarative approach</h3>
+## Code examples
+### Declarative:
 
 ```python
 import pygame
-
-# Import nevu-ui
 import nevu_ui as ui
 
 pygame.init()
 
-window = ui.Window(size = (400, 300), title = "Nevu-UI application")
+# Main app window
+window = ui.Window(size=(400, 300), title="nevu-window")
 
-# Create a style with some visual parameters
-style = ui.Style(border_radius = 20, colortheme = ui.ColorThemeLibrary.material3_dark)
+# Style with some visual parameters
+style = ui.Style(
+    border_radius=20,
+    colortheme=ui.ColorThemeLibrary.material3_dark
+)
 
-# Create the main menu
-menu = ui.Menu(window, size = ui.fill_all, style = style,
-    # Create a 3x3 grid
-    main_layout = ui.Grid(
+# Main container
+menu = ui.Menu(window, size=ui.fill_all, style=style,
+    main_layout=ui.Grid(
         {
-            (2, 2): ui.Button( # Create a button in cell 2, 2 (counting from 1)
-                text = "Click me!",
-                function = lambda: print("You clicked!"),
-                size = (50 % ui.fill, 20 % ui.fill),
-                style = style
+            # Create a button inside cell 2, 2 (counting from 1)
+            (2, 2): ui.Button(
+                text="Click me!",
+                function=lambda: print("You clicked!"),
+                size=(50%ui.fill, 20%ui.fill),
+                style=style
             )
         },
-        size = ui.fill_all,
-        row = 3,
-        column = 3
+        size=ui.fill_all,
+        row=3,
+        column=3
     )
 )
 
 if __name__ == "__main__":
-    app = ui.Manager(window, [menu])
-    app.run() # Run the main loop
+    app = ui.Manager(window, menu)
+    app.run()
 ```
-<h3>Imperative approach</h3>
+
+### Imperative:
 
 ```python
 import pygame
-
-# Import nevu-ui
 import nevu_ui as ui
 
 pygame.init()
 
-# Create the main application window
-window = ui.Window(size = (400, 300), title = "Nevu-UI application")
+# Main app window
+window = ui.Window(size=(400, 300), title="nevu-window")
 
-# Create a style with some visual parameters
+# Style with some visual parameters
 style = ui.Style(
-    border_radius = 20,
-    colortheme = ui.ColorThemeLibrary.material3_dark
+    border_radius=20,
+    colortheme=ui.ColorThemeLibrary.material3_dark
 )
 
-# Create the initial container
-menu = ui.Menu(window, size = (100 % ui.vw, 100 % ui.vh), style = style)
+# Main container
+menu = ui.Menu(window, size=(100%ui.vw, 100%ui.vh), style=style)
 
-# Create a 3x3 grid
-grid = ui.Grid(size = ui.fill_all, row = 3, column = 3)
+grid = ui.Grid(size=ui.fill_all, row=3, column=3)
 
 button = ui.Button(
-    text = "Click me!",
-    function = lambda: print("You clicked!"),
-    size = (50 % ui.fill, 20 % ui.fill),
-    style = style
+    text="Click me!",
+    function=lambda: print("You clicked!"),
+    size=(50%ui.fill, 20%ui.fill),
+    style=style
 )
 
-# Add the widget to the cell at coordinates 2, 2 (counting from 1)
-grid.add_item(button, x = 2, y = 2)
+# Put the button in the cell at coordinates 2, 2 (counting from 1)
+grid.add_item(button, x=2, y=2)
 
-# Pass the grid to the menu
 menu.main_layout = grid
 
 if __name__ == "__main__":
     while True:
         events = pygame.event.get()
 
-        # Update the window
         window.update(events)
 
-        # Update and draw the menu
         menu.update()
         menu.draw()
 
         pygame.display.update()
 ```
 
+### Result of both examples:
+![Result](assets/result.png)
 
-### Example Result:
-![Example1](assets/result.png)
+# Specifics
+## Size rules:
+  ```python
+  from nevu_ui import vw, fill, Widget
+  Widget(size=(30%vw, 50%fill))
+  ```
+  * These are relative units for specifying the initial size of an object
+  * `vw`/`vh` - percentages of the window width/height
+  * `fillx`/`filly`/`fill` - percentages of the parent's width/height/size, doesn't work in `Stack` and `Flex` layouts
+  * `gcw`/`gch`/`gc` - percentages of the grid cell's width/height/size, works ONLY inside `Grid`
+  * `auto` - auto-detection based on content, currently only works in `Label`
+  > **Note**: you can add a `c` prefix to any rule name except `auto`, for example `cvw`. This prefix means the size will be calculated from the current size instead of the initial one
 
+## Animations:
+  * There are 4 types of animations in total:
+  1. `Vector2Animation`: vector animation
+  2. `FloatAnimation`: numeric animation
+  3. `ColorAnimation`: color animation
+  4. `QueueAnimation`: consists of an unlimited number of animations of the same type
+  * You can set any easing function for these animations, or use one of the built-in ones:
+  ```python
+  import nevu_ui.presentation.animations as anims
+  animation = anims.Vector2Animation(start=(10, 10), end=(20, 20), time=2.5, easing_func=anims.linear)
+  ```
+  * After that, you can bind it in the manager to an action:
+  ```python
+  from nevu_ui import AnimType, Bind
+  manager = anims.AnimationManager()
+  manager.bind(Bind.Hover, AnimType.Position, animation)
+  ```
 
-<br>
-
-<p align="left">
-  <img src="assets/EN/separator_features.png" alt="Style banner" width="600" />
-</p>
-
----
-
-
-
-### Declarativeness
-
-  *   **Interface creation:**
-      ```python
-      # The layout's content can be specified directly when creating it
-      my_grid = Grid({(1, 1): Button(...)}, ...)
-      ```
-      ```python
-      # The layout can be specified right when creating the menu
-      menu_1 = Menu(..., main_layout = my_grid)
-      ```
-      ```python
-      # You can set up the draw loop in 2 lines
-      app = Manager(window, [menu_1])
-      app.run()
-      ```
-*   **Size system:** Allows using relative values to specify an object's initial height/width instead of pixels.
-    Usage example:
-    ```python
-    from nevu_ui import vw, fill
-    Widget(size = (30*vw, 50*fill))
-    ```
-    you can also use `%`
-    ```python
-    from nevu_ui import vw, fill
-    Widget(size = (30%vw, 50%fill))
-    ```
-    Types of sizes:
-    *   `vh` / `vw`: Percentage of the window's height/width.
-    *   `fillx` / `filly` / `fill`: Percentage of the parent layout's height/width/size.
-    *   `gc` / `gcw` / `gch`: Percentage of the grid cell's size.
-    *   Prefix `c`: can be placed at the start of any value except `auto` (for example, `cvh`); it means the current size of the window/layout will be used, while without the prefix the original size is used.
-    *   `auto`: automatic sizing based on content.
-### Animations:
-  **25+ different animations**
-  * Reactive `AnimationManager`:
-    ```python
-    import nevu_ui as ui
-    manager = ui.animations.AnimationManager()
-    anim = ui.animations.Vector2Animation(ui.Vector2(0, 0), ui.Vector2(50, 0), 0.15, ui.animations.ease_out_quad)
-    manager.bind(ui.Bind.Hover, ui.AnimType.Position, anim)
-    ```
-    
-  * 4 kinds of animations:
-      1. `Vector2Animation`: a vector animation<br>Example: from (0, 0) to (10, 10)
-      2. `FloatAnimation`: a numeric animation<br>Example: from 10 to 5.5
-      3. `ColorAnimation`: a color animation<br>Example: from (255, 255, 200) to (0, 0, 0)
-      4. `QueueAnimation`: a compound animation<br>Example: from animation1 to animation2, and from animation2 to animation3
-<br>
-
-<p align="left">
-  <img src="assets/EN/separator_installation.png" alt="Style banner" width="600" />
-</p>
-
----
-
+# Installation
 ## Dependencies:
-  **`Python >= 3.12`**
-  * For Building:
+  `Python >= 3.12`
+  * For building:
     * `setuptools`
     * `Cython`
     * `numpy`
-  * For Running:
+  * For running:
     * `numpy`
   * Additional libraries:
-    * `pygame-ce` 
+    * `pygame-ce`
     * `raylib`
     * `pyyaml`
- ## Installation via pip
- ```python
- pip install nevu-ui[all]
- ```
+## Installing via pip
+```bash
+pip install "nevu-ui[all]"
+```
 
-<br>
+# Status
+## List of available elements
+### Layouts
+* `Grid` - basic grid
+* `Row`
+* `Column`
+* `Scroll` - scrolls on overflow
+* `HScroll`
+* `VScroll`
+* `Stack` - expands when adding items
+* `HStack`
+* `VStack`
+* `Flex` - adaptive layout
+* `HFlex`
+* `VFlex`
+* `CheckBoxGroup`
 
-<p align="left">
-  <img src="assets/EN/separator_status.png" alt="Style banner" width="600" />
-</p>
+### Widgets
+* `Widget`
+* `Button`
+* `Label`
+* `Input`
+* `EmptyWidget`
+* `Tooltip`
+* `ProgressBar`
+* `Slider`
+* `ElementSwitcher`
+* `CheckBox`
+* `Switch`
 
----
+## Available backends
+* `Pygame` (uses `pygame-ce`)
+* `RayLib` (uses `pyray`)
+> You can switch the backend through Window:
+> ```python
+> import nevu_ui as ui
+> window = ui.Window((300, 300), backend=ui.Backend.RayLib)
+> ```
 
-### List of available elements
+## Backend exclusives
+* `Ripple effect on click` - `RayLib` only
 
-### **Layouts**
-
-*   `Grid`
-*   `Row`
-*   `Column`
-*   `Scroll`
-*   `HScroll`
-*   `VScroll`
-*   `Stack`
-*   `HStack`
-*   `VStack`
-*   `Flex`
-*   `HFlex`
-*   `VFlex`
-*   `CheckBoxGroup`
-
-### **Widgets**
-
-*   `Widget`
-*   `Button`
-*   `Label`
-*   `Input`
-*   `EmptyWidget`
-*   `Tooltip`
-*   `ProgressBar`
-*   `SliderBar`
-*   `ElementSwitcher`
-*   `RectCheckBox`
-*   `Switch`
-
-### **Available Backends**
-
-*   `Pygame-ce`
-*   `RayLib`
-
-## Backend Exclusives
-
-* `Ripple effect on click` — **Raylib exclusive**
-
-<br>
-
-<p align="left">
-  <img src="assets/EN/separator_license.png" alt="Style banner" width="600" />
-</p>
-
----
-
-### Nevu UI is distributed under the MIT license
-
-<br>
-
-<p align="left">
-  <img src="assets/EN/separator_bugs.png" alt="Style banner" width="600" />
-</p>
-
----
-
-### `Nevu UI` may contain bugs, as it is still in beta version.
-### If you find a bug, please report it in [Issues](https://github.com/GolemBebrov/nevu-ui/issues)
-<br>
-
-<p align="left">
-  <img src="assets/EN/separator_add_info.png" alt="Style banner" width="600" />
-</p>
-
----
-
-
-### **Gmail:** bebrovgolem@gmail.com
-### **Creator:** GolemBebrov / ГолемБебров
+# Additional information
+## License
+Nevu UI is distributed under the [MIT License](LICENSE)
+## Bugs
+If you found a bug, please report it in [Issues](https://github.com/GolemBebrov/nevu-ui/issues)
+## About the author
+**Email:** bebrovgolem@gmail.com<br>
+**Creator:** GolemBebrov / ГолемБебров
