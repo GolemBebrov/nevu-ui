@@ -1,3 +1,9 @@
+<div align="center">
+
+\[[English](README.md)\] \[[Русский](README_ru.md)\]
+
+</div>
+
 <p align="center">
   <img src="assets/title.png" alt="Nevu UI Intro Banner" width="600">
 </p>
