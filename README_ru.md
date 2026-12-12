@@ -241,33 +241,18 @@ if __name__ == "__main__":
 
 * `Эффект волны при клике` - **Raylib эксклюзив**
 
-<br>
-
-<p align="left">
-  <img src="assets/RU/separator_license.png" alt="Style banner" width="600" />
-</p>
-
 ---
-
-### Nevu UI распространяется под лицензией MIT
-
-<br>
-
-<p align="left">
-  <img src="assets/RU/separator_bugs.png" alt="Style banner" width="600" />
-</p>
-
----
-
-### Если вы нашли баг, то пожалуйста, сообщите о нем в [Issues](https://github.com/GolemBebrov/nevu-ui/issues)
-<br>
 
 <p align="left">
   <img src="assets/RU/separator_add_info.png" alt="Style banner" width="600" />
 </p>
 
----
+## Лицензия:
+### Nevu UI распространяется под [лицензией MIT](LICENSE)
 
+## Баги:
+### Если вы нашли баг то, пожалуйста, сообщите о нем в [Issues](https://github.com/GolemBebrov/nevu-ui/issues)
 
-### **Почта:** bebrovgolem@gmail.com
-### **Создатель:** GolemBebrov / ГолемБебров
+## Об Авторе:
+#### **Почта:** bebrovgolem@gmail.com
+#### **Создатель:** GolemBebrov / ГолемБебров
