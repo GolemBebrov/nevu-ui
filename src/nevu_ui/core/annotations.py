@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 from nevu_ui.core.size import _SizeRule
 
-VERSION = "0.10.1"
+VERSION = "0.10.2"
 
 type AnyNumber = float | int
 type Vec2Like = tuple[AnyNumber, AnyNumber] | list[AnyNumber]
