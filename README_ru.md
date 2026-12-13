@@ -5,7 +5,7 @@
 </div>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/GolemBebrov/nevu-ui/main/assets/title.png" alt="Nevu UI Intro Banner" width="600">
+  <img src="https://raw.githubusercontent.com/GolemBebrov/nevu-ui/main/assets/title.png" alt="Nevu UI" width="600">
 </p>
 
 [![License: MIT](https://img.shields.io/badge/Лицензия-MIT-orange.svg)](https://github.com/GolemBebrov/nevu-ui/blob/main/LICENSE)
@@ -15,14 +15,29 @@
 [![Last Commit](https://img.shields.io/github/last-commit/GolemBebrov/nevu-ui?label=Обновлено&logo=github)](https://github.com/GolemBebrov/nevu-ui/commits/main)
 [![PyPI Version](https://img.shields.io/pypi/v/nevu-ui?color=blue&logo=pypi&logoColor=white)](https://pypi.org/project/nevu-ui/)
 
-**Nevu UI** - это `Python` библиотека для создания интерфейсов в играх и приложениях на базе `pygame` и `raylib`
-### Возможности:
-  * **Верстка:** набор макетов и виджетов для создания самого интерфейса
-  * **Стилизация:** хранилище графических настроек `Style`, а также цветовые темы 
-  * **Анимации:** можно привязать анимации разных типов к какому либо действию 
-  * **Мультипарадигменность:** поддерживаются декларативная и императивная парадигмы создания интерфейсов
-  * **Несколько бекендов:** поддерживаются `pyray`(т.е. `raylib`) и `pygame-ce`
-  * **Встраиваемость:** можно встроить интерфейс уже в готовую программу и контролировать обновление/отрисовку самостоятельно
+**Nevu UI** - это Python библиотека для создания интерфейсов в играх и приложениях на базе `pygame-ce` и `raylib`, вот что в ней есть:
+* Набор макетов и виджетов для создания интерфейса (см. [доступные элементы](#доступные-элементы))
+* Декларативная и императивная парадигмы создания интерфейсов
+* Анимации разных типов с привязкой к какому либо событию
+* Можно встроить в готовую программу и контролировать обновление/отрисовку самостоятельно
+
+# Установка
+## Зависимости:
+  `Python >= 3.12`
+  * Для Сборки:
+    * `setuptools`
+    * `Cython`
+    * `numpy`
+  * Для Запуска:
+    * `numpy`
+  * Не обязательные библиотеки:
+    * `pygame-ce`
+    * `raylib`
+    * `pyyaml` 
+ ## Установка через pip
+ ```bash
+ pip install "nevu-ui[all]"
+ ```
 
 # Примеры:
     
@@ -42,7 +57,7 @@ pygame.init()
 # Главное окно приложения
 window = ui.Window(size=(400, 300), title="nevu-window")
 
-# Стиль с какими либо визуальными параметрами
+# Настроим визуальные параметры
 style = ui.Style(
     border_radius=20,
     colortheme=ui.ColorThemeLibrary.material3_dark
@@ -82,7 +97,7 @@ pygame.init()
 # Главное окно приложения
 window = ui.Window(size=(400, 300), title="nevu-window")
 
-# Стиль с какими либо визуальными параметрами
+# Настроим визуальные параметры
 style = ui.Style(
     border_radius=20,
     colortheme=ui.ColorThemeLibrary.material3_dark
@@ -108,7 +123,6 @@ menu.main_layout = grid
 if __name__ == "__main__":
     while True:
         events = pygame.event.get()
-
         window.update(events)
 
         menu.update()
@@ -120,8 +134,32 @@ if __name__ == "__main__":
 ### Результат обоих примеров:
 ![Результат](https://raw.githubusercontent.com/GolemBebrov/nevu-ui/main/assets/result.png)
 
-# Особенности
-## Правила размера:
+# Кастомизация
+  ```python
+  import nevu_ui as ui
+  very_boring_style = ui.Style(border_radius=2)
+  ```
+  * Внешний вид настраивается через `Style`.
+  * Кроме обычных значений в него можно положить `StateVariable`, он будет менятся в зависимости от состояния виджета
+  ```python
+  import nevu_ui as ui
+  still_boring_style = ui.Style(
+      br=ui.StateVariable(
+          static=10,
+          hover=20,
+          active=25
+      )
+  )
+  ```
+  > Если что br это шорткат для border_radius
+  * Также можно создавать новые стили на основе старых
+  ```python
+  import nevu_ui as ui
+  boring_style = ui.Style(br=10, bw=2)
+  cool_style = boring_style(bw=0)
+  ```
+
+# Правила размера
   ```python
   from nevu_ui import vw, fill, Widget
   Widget(size=(30%vw, 50%fill))
@@ -131,14 +169,11 @@ if __name__ == "__main__":
   * `fillx`/`filly`/`fill` - проценты ширины/высоты/размера родителя, не работает в `Stack` и `Flex` макетах
   * `gcw`/`gch`/`gc` - проценты ширины/высоты/размера ячейки сетки, работает ТОЛЬКО внутри `Grid`
   * `auto` - авто определение на основе контента, пока что работает только в `Label`
-  > **На заметку**: можно добавить к любому правилу кроме `auto` префикс `c` в названии, например `cvw`. Этот префикс означает что размер будет вычислен не из начального а из текущего размера
+  > Можно добавить к любому правилу кроме `auto` префикс `c` в названии, например `cvw`. Этот префикс означает что размер будет вычислен не из начального а из текущего размера
 
-## Анимации:
-  * Всего есть 4 вида анимаций:
-  1. `Vector2Animation`: векторная анимация
-  2. `FloatAnimation`: числовая анимация
-  3. `ColorAnimation`: цветовая анимация
-  4. `QueueAnimation`: состоит из неограниченного количества анимаций одного типа
+# Анимации
+  * Всего есть 4 вида анимаций: <br>
+  `Vector2Animation`, `FloatAnimation`, `ColorAnimation` и `QueueAnimation`
   * Этим анимациям можно задать любую easing функцию, либо использовать одну из заготовленных:
   ```python
   import nevu_ui.presentation.animations as anims
@@ -151,27 +186,8 @@ if __name__ == "__main__":
   manager.bind(Bind.Hover, AnimType.Position, animation)
   ```
 
-# Установка
-## Зависимости:
-  `Python >= 3.12`
-  * Для Сборки:
-    * `setuptools`
-    * `Cython`
-    * `numpy`
-  * Для Запуска:
-    * `numpy`
-  * Дополнительные библиотеки:
-    * `pygame-ce`
-    * `raylib`
-    * `pyyaml`
- ## Установка через pip
- ```bash
- pip install "nevu-ui[all]"
- ```
-
-# Статус
-## Список доступных элементов
-### Макеты
+# Доступные элементы
+## Макеты
 * `Grid` - базовая сетка
 * `Row`
 * `Column`
@@ -186,7 +202,7 @@ if __name__ == "__main__":
 * `VFlex`
 * `CheckBoxGroup` 
 
-### Виджеты
+## Виджеты
 * `Widget`
 * `Button`
 * `Label`
@@ -199,7 +215,7 @@ if __name__ == "__main__":
 * `CheckBox`
 * `Switch`
 
-## Доступные бэкенды
+# Доступные бэкенды
 * `Pygame`(исп. `pygame-ce`)
 * `RayLib`(исп. `pyray`)
 > Бекенд можно переключить через Window: 
@@ -209,7 +225,7 @@ if __name__ == "__main__":
 > ```
 
 ## Бэкенд эксклюзивы
-* `Эффект волны при клике` - только для `RayLib`
+* Эффект волны при клике - только для `RayLib`
 
 # Дополнительная информация
 ## Лицензия

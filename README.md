@@ -5,7 +5,7 @@
 </div>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/GolemBebrov/nevu-ui/main/assets/title.png" alt="Nevu UI Intro Banner" width="600">
+  <img src="https://raw.githubusercontent.com/GolemBebrov/nevu-ui/main/assets/title.png" alt="Nevu UI" width="600">
 </p>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-orange.svg)](https://github.com/GolemBebrov/nevu-ui/blob/main/LICENSE)
@@ -15,14 +15,29 @@
 [![Last Commit](https://img.shields.io/github/last-commit/GolemBebrov/nevu-ui?label=Updated&logo=github)](https://github.com/GolemBebrov/nevu-ui/commits/main)
 [![PyPI Version](https://img.shields.io/pypi/v/nevu-ui?color=blue&logo=pypi&logoColor=white)](https://pypi.org/project/nevu-ui/)
 
-**Nevu UI** is a `Python` library for building interfaces in games and apps based on `pygame` and `raylib`
-### Features:
-*   **Layout:** a set of layouts and widgets for building the interface itself
-*   **Styling:** `Style` storage for graphical settings, as well as color themes
-*   **Animations:** you can bind different types of animations to an action
-*   **Multi-paradigm:** supports declarative and imperative paradigms for creating interfaces
-*   **Multiple backends:** supports `pyray` (i.e. `raylib`) and `pygame-ce`
-*   **Embeddable:** you can embed the interface into an existing program and control updating/drawing yourself
+**Nevu UI** is a `Python` library for building interfaces in games and apps based on `pygame-ce` and `raylib`, here's what it has:
+* A set of layouts and widgets for building the interface (see [available elements](#available-elements))
+* Declarative and imperative paradigms for creating interfaces
+* Animations of different types bound to an event
+* You can embed it into an existing program and control updating/drawing yourself
+
+# Installation
+## Dependencies:
+  `Python >= 3.12`
+  * For building:
+    * `setuptools`
+    * `Cython`
+    * `numpy`
+  * For running:
+    * `numpy`
+  * Optional libraries:
+    * `pygame-ce`
+    * `raylib`
+    * `pyyaml`
+## Installing via pip
+```bash
+pip install "nevu-ui[all]"
+```
 
 # Examples:
 
@@ -120,8 +135,32 @@ if __name__ == "__main__":
 ### Result of both examples:
 ![Result](https://raw.githubusercontent.com/GolemBebrov/nevu-ui/main/assets/result.png)
 
-# Specifics
-## Size rules:
+# Customization
+  ```python
+  import nevu_ui as ui
+  very_boring_style = ui.Style(border_radius=2)
+  ```
+  * Appearance is configured via `Style`.
+  * In addition to regular values, you can put a `StateVariable` into it, which will change depending on the widget's state
+  ```python
+  import nevu_ui as ui
+  still_boring_style = ui.Style(
+      br=ui.StateVariable(
+          static=10,
+          hover=20,
+          active=25
+      )
+  )
+  ```
+  > Just so you know, br is a shortcut for border_radius
+  * You can also create new styles based on old ones
+  ```python
+  import nevu_ui as ui
+  boring_style = ui.Style(br=10, bw=2)
+  cool_style = boring_style(bw=0)
+  ```
+
+# Size rules
   ```python
   from nevu_ui import vw, fill, Widget
   Widget(size=(30%vw, 50%fill))
@@ -133,12 +172,9 @@ if __name__ == "__main__":
   * `auto` - auto-detection based on content, currently only works in `Label`
   > **Note**: you can add a `c` prefix to any rule name except `auto`, for example `cvw`. This prefix means the size will be calculated from the current size instead of the initial one
 
-## Animations:
-  * There are 4 types of animations in total:
-  1. `Vector2Animation`: vector animation
-  2. `FloatAnimation`: numeric animation
-  3. `ColorAnimation`: color animation
-  4. `QueueAnimation`: consists of an unlimited number of animations of the same type
+# Animations
+  * There are 4 types of animations in total: <br>
+  `Vector2Animation`, `FloatAnimation`, `ColorAnimation` and `QueueAnimation`
   * You can set any easing function for these animations, or use one of the built-in ones:
   ```python
   import nevu_ui.presentation.animations as anims
@@ -151,27 +187,8 @@ if __name__ == "__main__":
   manager.bind(Bind.Hover, AnimType.Position, animation)
   ```
 
-# Installation
-## Dependencies:
-  `Python >= 3.12`
-  * For building:
-    * `setuptools`
-    * `Cython`
-    * `numpy`
-  * For running:
-    * `numpy`
-  * Additional libraries:
-    * `pygame-ce`
-    * `raylib`
-    * `pyyaml`
-## Installing via pip
-```bash
-pip install "nevu-ui[all]"
-```
-
-# Status
-## List of available elements
-### Layouts
+# Available elements
+## Layouts
 * `Grid` - basic grid
 * `Row`
 * `Column`
@@ -186,7 +203,7 @@ pip install "nevu-ui[all]"
 * `VFlex`
 * `CheckBoxGroup`
 
-### Widgets
+## Widgets
 * `Widget`
 * `Button`
 * `Label`
@@ -199,7 +216,7 @@ pip install "nevu-ui[all]"
 * `CheckBox`
 * `Switch`
 
-## Available backends
+# Available backends
 * `Pygame` (uses `pygame-ce`)
 * `RayLib` (uses `pyray`)
 > You can switch the backend through Window:
