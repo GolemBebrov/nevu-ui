@@ -25,8 +25,8 @@ cdef class ZRequest:
         on_hover_func,
         on_unhover_func,
         on_click_func,
-        after_click_func,
-        after_click_abandon_func,
+        on_keyup_func,
+        on_keyup_abandon_func,
         on_scroll_func
     ):
         cdef ZRequest req = ZRequest.__new__(ZRequest)
@@ -35,8 +35,8 @@ cdef class ZRequest:
         req.on_unhover_func = on_unhover_func
         req.on_click_func = on_click_func
         req.on_scroll_func = on_scroll_func
-        req.after_click_func = after_click_func
-        req.after_click_abandon_func = after_click_abandon_func
+        req.on_keyup_func = on_keyup_func
+        req.on_keyup_abandon_func = on_keyup_abandon_func
         return req
 
     def __init__(
@@ -45,7 +45,7 @@ cdef class ZRequest:
         on_hover_func=None,
         on_unhover_func=None,
         on_click_func=None,
-        after_click_func=None,
+        on_keyup_func=None,
         on_keyup_abandon_func=None,
         on_scroll_func=None
     ):
@@ -54,8 +54,8 @@ cdef class ZRequest:
         self.on_unhover_func = on_unhover_func
         self.on_click_func = on_click_func
         self.on_scroll_func = on_scroll_func
-        self.after_click_func = after_click_func
-        self.after_click_abandon_func = after_click_abandon_func
+        self.on_keyup_func = on_keyup_func
+        self.on_keyup_abandon_func = on_keyup_abandon_func
 
     cdef object get_link(self):
         return self._link_ref()
