@@ -4,9 +4,15 @@ from nevu_ui.cython.nevucobject.nevucobject cimport NevuCobject
 
 cdef class ZRequest:
     @staticmethod
-    cdef ZRequest new(link,
-                  on_hover_func, on_unhover_func, on_click_func,
-                  on_keyup_func, on_keyup_abandon_func, on_scroll_func)
+    cdef ZRequest new(
+        NevuCobject link,
+        on_hover_func,
+        on_unhover_func,
+        on_click_func,
+        on_keyup_func,
+        on_keyup_abandon_func,
+        on_scroll_func
+    )
     cdef object _link_ref
     cdef public object on_hover_func
     cdef public object on_unhover_func

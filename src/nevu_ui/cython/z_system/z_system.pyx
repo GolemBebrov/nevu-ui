@@ -16,44 +16,52 @@ from nevu_ui.cython.vector2.vector2 cimport Vector2
 from nevu_ui.cython.rect.rect cimport Rect
 from nevu_ui.cython.nevucobject.nevucobject cimport NevuCobject
 from nevu_ui.core.enums import Bind
-np.import_array()
+from libc.math cimport floor, round
 
 cdef class ZRequest:
     @staticmethod
-    cdef ZRequest new(link,
-                  on_hover_func, on_unhover_func, on_click_func,
-                  on_keyup_func, on_keyup_abandon_func, on_scroll_func):
+    cdef ZRequest new(
+        NevuCobject link,
+        on_hover_func,
+        on_unhover_func,
+        on_click_func,
+        after_click_func,
+        after_click_abandon_func,
+        on_scroll_func
+    ):
         cdef ZRequest req = ZRequest.__new__(ZRequest)
         req._link_ref = weakref.ref(link)
         req.on_hover_func = on_hover_func
         req.on_unhover_func = on_unhover_func
         req.on_click_func = on_click_func
         req.on_scroll_func = on_scroll_func
-        req.on_keyup_func = on_keyup_func
-        req.on_keyup_abandon_func = on_keyup_abandon_func
+        req.after_click_func = after_click_func
+        req.after_click_abandon_func = after_click_abandon_func
         return req
 
-    def __init__(self, link,
-                 on_hover_func=None, on_unhover_func=None, on_click_func=None,
-                 on_keyup_func=None, on_keyup_abandon_func=None, on_scroll_func=None):
+    def __init__(
+        self,
+        NevuCobject link,
+        on_hover_func=None,
+        on_unhover_func=None,
+        on_click_func=None,
+        after_click_func=None,
+        on_keyup_abandon_func=None,
+        on_scroll_func=None
+    ):
         self._link_ref = weakref.ref(link)
         self.on_hover_func = on_hover_func
         self.on_unhover_func = on_unhover_func
         self.on_click_func = on_click_func
         self.on_scroll_func = on_scroll_func
-        self.on_keyup_func = on_keyup_func
-        self.on_keyup_abandon_func = on_keyup_abandon_func
+        self.after_click_func = after_click_func
+        self.after_click_abandon_func = after_click_abandon_func
 
     cdef object get_link(self):
         return self._link_ref()
 
-cdef inline int _oob_check(int number):
-    if number < 0:
-        number = 0
-    return number
-
 cdef class ZSystem:
-    def __cinit__(self):
+    def __init__(self):
         self._registered_requests = []
         self.last_hovered_request = None
         self.clicked_request = None
@@ -61,7 +69,7 @@ cdef class ZSystem:
         self.is_dirty = True
         self._reset_arrays()
 
-    cdef void _reset_arrays(self):
+    cdef inline void _reset_arrays(self):
         self.rects_data = np.empty((0, 4), dtype=np.int32)
         self.z_indices = np.empty(0, dtype=np.int16)
         self.rects_view = self.rects_data
@@ -158,6 +166,7 @@ cdef class ZSystem:
         cdef int[:, ::1] r_view = new_rects
         cdef short[::1] z_view = new_zs
         cdef int z_val
+        cdef int x, y, x2, y2
 
         cdef Py_ssize_t valid_count = 0
 
@@ -170,15 +179,26 @@ cdef class ZSystem:
                 live_requests_refs.append(req_ref)
                 temp_live_requests.append(req)
                 current_rect = current_link.get_rect()
-                r_view[valid_count, 0] = _oob_check(<int>current_rect.x)
-                r_view[valid_count, 1] = _oob_check(<int>current_rect.y)
-                r_view[valid_count, 2] = _oob_check(<int>current_rect.w)
-                r_view[valid_count, 3] = _oob_check(<int>current_rect.h)
+                x = <int>round(current_rect.x)
+                y = <int>round(current_rect.y)
+                x2 = <int>round(current_rect.x + current_rect.w)
+                y2 = <int>round(current_rect.y + current_rect.h)
+                if x < 0: x = 0
+                if y < 0: y = 0
+                w = x2 - x
+                h = y2 - y
+                if w < 0: w = 0
+                if h < 0: h = 0
+                r_view[valid_count, 0] = x
+                r_view[valid_count, 1] = y
+                r_view[valid_count, 2] = x2
+                r_view[valid_count, 3] = y2
                 z_val = current_link.z
                 if z_val < -9999:
                     z_val = -9999
                 elif z_val > 9999:
                     z_val = 9999
+                z_view[valid_count] = <short>z_val
                 valid_count += 1
 
         self._registered_requests = live_requests_refs
