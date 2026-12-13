@@ -166,7 +166,7 @@ cdef class ZSystem:
         cdef int[:, ::1] r_view = new_rects
         cdef short[::1] z_view = new_zs
         cdef int z_val
-        cdef int x, y, x2, y2
+        cdef int x, y, x2, y2, w, h
 
         cdef Py_ssize_t valid_count = 0
 
@@ -191,8 +191,8 @@ cdef class ZSystem:
                 if h < 0: h = 0
                 r_view[valid_count, 0] = x
                 r_view[valid_count, 1] = y
-                r_view[valid_count, 2] = x2
-                r_view[valid_count, 3] = y2
+                r_view[valid_count, 2] = w
+                r_view[valid_count, 3] = h
                 z_val = current_link.z
                 if z_val < -9999:
                     z_val = -9999
